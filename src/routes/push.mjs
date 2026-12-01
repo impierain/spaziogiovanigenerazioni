@@ -47,6 +47,14 @@ export async function received({request, db, member}) {
  return json({ok: true});
 }
 
+// Il telefono avvisa il sito ogni volta che mostra una notifica (la chiama il service worker): così si vede se le notifiche arrivano davvero.
+export async function shown({request, db, member}) {
+ const body = await readJson(request);
+ const endpoint = typeof body.endpoint === 'string' ? body.endpoint : '';
+ await db.prepare('UPDATE push_subscriptions SET unseen = 0, last_shown_at = unixepoch() WHERE member_id = ? AND endpoint = ?').bind(member.id, endpoint).run();
+ return json({ok: true});
+}
+
 // Conferma: col codice contenuto nella notifica (tocco o pulsante) oppure, se il dispositivo ha già segnalato la ricezione,
 // col pulsante «Sì, mi è arrivata» nell'app. In ogni caso serve la prova che il messaggio è davvero arrivato al dispositivo.
 export async function confirm({request, db, member}) {
@@ -80,14 +88,14 @@ export async function unsubscribe({request, db, member}) {
 
 // Stato per il socio: ha almeno un dispositivo verificato?
 export async function status({db, member}) {
- const row = await db.prepare('SELECT COUNT(*) AS devices, COALESCE(SUM(confirmed_at IS NOT NULL), 0) AS confirmed, COALESCE(SUM(received_at IS NOT NULL AND confirmed_at IS NULL), 0) AS received FROM push_subscriptions WHERE member_id = ?').bind(member.id).first();
- return json({devices: row.devices, confirmed: row.confirmed > 0, received: row.received > 0});
+ const row = await db.prepare('SELECT COUNT(*) AS devices, COALESCE(SUM(confirmed_at IS NOT NULL), 0) AS confirmed, COALESCE(SUM(received_at IS NOT NULL AND confirmed_at IS NULL), 0) AS received, COALESCE(SUM(unseen >= 2 AND last_shown_at IS NOT NULL), 0) AS silent FROM push_subscriptions WHERE member_id = ?').bind(member.id).first();
+ return json({devices: row.devices, confirmed: row.confirmed > 0, received: row.received > 0, silent: row.silent > 0});
 }
 
 // Per i referenti: chi ha attivato le notifiche e se la prova è andata a buon fine (mai l'identificativo del dispositivo).
 export async function overview({db}) {
- const {results} = await db.prepare(`SELECT m.pseudonym AS name, COUNT(*) AS devices, SUM(p.confirmed_at IS NOT NULL) AS confirmed, SUM(p.received_at IS NOT NULL) AS received, MIN(p.created_at) AS since
+ const {results} = await db.prepare(`SELECT m.pseudonym AS name, COUNT(*) AS devices, SUM(p.confirmed_at IS NOT NULL) AS confirmed, SUM(p.received_at IS NOT NULL) AS received, SUM(p.unseen >= 2 AND p.last_shown_at IS NOT NULL) AS silent, MIN(p.created_at) AS since
   FROM push_subscriptions p JOIN members m ON m.id = p.member_id WHERE m.status = 'approved' GROUP BY m.id ORDER BY since`).all();
  const total = await db.prepare("SELECT COUNT(*) AS n FROM members WHERE status = 'approved'").first();
- return json({members: results.map(r => ({name: r.name, devices: r.devices, verified: r.confirmed > 0, received: r.received > 0, since: r.since})), totalMembers: total.n});
+ return json({members: results.map(r => ({name: r.name, devices: r.devices, verified: r.confirmed > 0, received: r.received > 0, silent: r.silent > 0, since: r.since})), totalMembers: total.n});
 }

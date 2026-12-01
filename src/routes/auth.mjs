@@ -4,6 +4,7 @@ import {hashPassword, passwordProblem, verifyPassword} from '../lib/password.mjs
 import {EXPIRED_COOKIE, endSession, startSession} from '../lib/session.mjs';
 import {sessionToken, tokenHash} from '../tokens.mjs';
 import {unreadCount} from './notifications.mjs';
+import {pendingAutoOut} from './sede.mjs';
 
 const MAX_FAILED = 8; // errori per email e indirizzo di rete in 15 minuti
 const MAX_FAILED_EMAIL = 30; // tetto complessivo per email, contro chi cambia indirizzo
@@ -54,7 +55,8 @@ export async function logout({request, db}) {
 export async function me({member, db}) {
  if (!member) return json({member: null});
  const app = await db.prepare("SELECT 1 AS ok FROM reminders_sent WHERE kind = 'app-installata' AND member_id = ?").bind(member.id).first();
- return json({member: publicMember(member), totals: await memberTotals(db, member.id), unread: await unreadCount(db, member.id), appInstalled: !!app});
+ const silent = await db.prepare('SELECT 1 AS ok FROM push_subscriptions WHERE member_id = ? AND unseen >= 2 AND last_shown_at IS NOT NULL').bind(member.id).first();
+ return json({member: publicMember(member), totals: await memberTotals(db, member.id), unread: await unreadCount(db, member.id), appInstalled: !!app, autoOut: await pendingAutoOut(db, member.id), pushSilent: !!silent});
 }
 
 async function tokenRow(db, token) {

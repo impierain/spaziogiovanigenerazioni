@@ -103,6 +103,12 @@ const actions={
  async 'push-confirm'(){let msg='';if(await run(async()=>{const d=await api('/push/confirm',{method:'POST',body:{}});if(d.reward)await refreshTotals();msg=d.reward?'Notifiche verificate! Ti abbiamo regalato 1 Tumazzu.':'Notifiche verificate.';},null))say(msg);},
  async 'push-resend'(){let msg='';if(await run(async()=>{const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();if(!sub)throw new Error('Attiva prima le notifiche.');const d=await api('/push/subscribe',{method:'POST',body:sub.toJSON()});msg=d.testSent?'Notifica di prova inviata: toccala per confermare.':'Non siamo riusciti a mandare la prova. Riprova tra poco.';},null))say(msg);},
  async 'aula-si'(){let msg='';if(await run(async()=>{await api('/aula/preferenza',{method:'PUT',body:{enabled:true}});msg='Fatto: ti avvisiamo quando l’aula studio è aperta.';if(pushSupported()&&!iosNotInstalled()&&!await pushOn()){try{msg=await togglePush()+' '+msg;}catch{msg+=' Per riceverla sul telefono attiva le notifiche dal profilo.';}}},null,{rerender:true}))say(msg);},
+ async 'push-diagnostic'(){await run(async()=>{
+  const d=await api('/push/diagnostic',{method:'POST',body:{}});
+  const dialog=document.createElement('dialog');dialog.className='confirm-dialog';
+  dialog.innerHTML=`<h2>Prova inviata</h2><p>${d.sent} dispositivi ok, ${d.failed} con errore.</p><ul>${d.devices.map(x=>`<li>${esc(x.name)} (${esc(x.service)}): ${x.ok?'✓ accettata dal servizio push':'⚠ errore '+x.status+(x.error?' · '+esc(String(x.error).slice(0,80)):'')}</li>`).join('')}</ul><form method="dialog"><button>Chiudi</button></form>`;
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+ },null,{rerender:true});},
  async 'autoout-fix'(_f,v,id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ora',time:v('time')}}),'Ora di uscita corretta. Grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
  async 'autoout-ok'(id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ok'}}),'Va bene, grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
  async 'sede-ancora'(id){await run(()=>api('/sede/risposta',{method:'POST',body:{id:Number(id),answer:'ancora'}}),'Va bene, ti lasciamo in sede. Ti richiediamo tra qualche ora.',{rerender:true});},
@@ -208,6 +214,7 @@ const destructiveActions={
  'team-cancel':'Annullare questa impresa per tutta la squadra?',
  'assembly-clear':'Rimuovere la convocazione dell’assemblea?',
  'assembly-notify':'Mandare ora una notifica a tutti i soci?',
+ 'push-diagnostic':'Mandare ora una notifica di prova a tutti i dispositivi registrati?',
  'activity-notify':'Mandare ora una notifica a tutti i soci?',
  cancel:'Annullare la prenotazione? Potresti perdere il posto.',
  redeemCancel:'Annullare il riscatto e restituire i Tumazzi?',

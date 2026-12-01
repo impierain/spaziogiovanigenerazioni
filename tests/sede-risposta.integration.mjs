@@ -173,3 +173,38 @@ assert.equal((await json(await request('/push/status','c'))).body.silent,true);
 assert.equal((await json(await request('/push/shown','c','POST',{endpoint:'https://web.push.apple.com/x'}))).status,200);
 assert.equal((await json(await request('/auth/me','c'))).body.pushSilent,false);
 console.log('OK: uscita automatica segnata e correggibile, push mostrato/non mostrato.');
+
+// Registro notifiche: ogni invio è scritto con l'esito; «mostrata» si collega alla singola notifica; errori e 410 gestiti
+const realFetch=globalThis.fetch;
+query("DELETE FROM push_subscriptions");
+const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+const rawKey=Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url');
+const sub=(m,ep)=>query("INSERT INTO push_subscriptions (member_id,endpoint,p256dh,auth) VALUES (?,?,?,?)",[m,ep,rawKey,'AAAAAAAAAAAAAAAAAAAAAA']);
+sub('a','https://web.push.apple.com/ok'); sub('b','https://fcm.googleapis.com/fcm/send/ko'); sub('c','https://web.push.apple.com/gone');
+globalThis.fetch=async (url)=>String(url).includes('/ok')?new Response('',{status:201}):String(url).includes('/ko')?new Response('bad jwt',{status:403}):new Response('',{status:410});
+try {
+ query("DELETE FROM push_log");
+ const diag=await json(await request('/push/diagnostic','b','POST',{}));
+ assert.equal(diag.status,200);
+ assert.deepEqual([diag.body.sent,diag.body.failed],[1,2]);
+ assert.equal(diag.body.devices.find(d=>d.status===403).error,'bad jwt');
+ assert.equal(query("SELECT COUNT(*) AS n FROM push_subscriptions",[],'first').n,2);                // la 410 è stata tolta
+ assert.equal((await json(await request('/push/diagnostic','a','POST',{}))).status,403);
+ assert.equal(query("SELECT COUNT(*) AS n FROM push_log",[],'first').n,3);
+ // «mostrata» solo per la notifica indicata e solo dal proprietario
+ const okRow=query("SELECT id FROM push_log WHERE member_id='a'",[],'first');
+ assert.equal((await json(await request('/push/shown','b','POST',{endpoint:'x',lid:okRow.id}))).status,200);
+ assert.equal(query("SELECT shown_at FROM push_log WHERE id=?",[okRow.id],'first').shown_at,null);
+ await request('/push/shown','a','POST',{endpoint:'https://web.push.apple.com/ok',lid:okRow.id});
+ assert.ok(query("SELECT shown_at FROM push_log WHERE id=?",[okRow.id],'first').shown_at>0);
+ // registro per i referenti: riepilogo per telefono
+ const reg=(await json(await request('/push/log','b'))).body;
+ const byService=Object.fromEntries(reg.byService.map(r=>[r.service,r]));
+ assert.deepEqual([byService.iPhone.sent,byService.iPhone.shown,byService.Android.failed],[2,1,1]);
+ assert.equal((await json(await request('/push/log','a'))).status,403);
+ // vecchie righe eliminate dal lavoro giornaliero (30 giorni)
+ query("UPDATE push_log SET sent_at=sent_at-40*86400 WHERE member_id='a'");
+ await jobs.runDaily(env,Date.now());
+ assert.equal(query("SELECT COUNT(*) AS n FROM push_log WHERE member_id='a'",[],'first').n,0);
+} finally { globalThis.fetch=realFetch; }
+console.log('OK: registro notifiche push con esito, ricezione e pulizia.');

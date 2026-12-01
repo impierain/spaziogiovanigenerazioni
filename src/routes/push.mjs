@@ -1,5 +1,5 @@
 import {fail, json, readJson} from '../lib/http.mjs';
-import {allowedEndpoint, vapidKeys, sendPush, b64u} from '../lib/webpush.mjs';
+import {allowedEndpoint, vapidKeys, sendPush, testAll, b64u} from '../lib/webpush.mjs';
 import {newToken, tokenHash} from '../tokens.mjs';
 
 const MAX_DEVICES = 5;
@@ -51,6 +51,8 @@ export async function received({request, db, member}) {
 export async function shown({request, db, member}) {
  const body = await readJson(request);
  const endpoint = typeof body.endpoint === 'string' ? body.endpoint : '';
+ const lid = Number.isInteger(body.lid) ? body.lid : null;
+ if (lid) await db.prepare('UPDATE push_log SET shown_at = COALESCE(shown_at, unixepoch()) WHERE id = ? AND member_id = ?').bind(lid, member.id).run();
  await db.prepare('UPDATE push_subscriptions SET unseen = 0, last_shown_at = unixepoch() WHERE member_id = ? AND endpoint = ?').bind(member.id, endpoint).run();
  return json({ok: true});
 }
@@ -90,6 +92,24 @@ export async function unsubscribe({request, db, member}) {
 export async function status({db, member}) {
  const row = await db.prepare('SELECT COUNT(*) AS devices, COALESCE(SUM(confirmed_at IS NOT NULL), 0) AS confirmed, COALESCE(SUM(received_at IS NOT NULL AND confirmed_at IS NULL), 0) AS received, COALESCE(SUM(unseen >= 2 AND last_shown_at IS NOT NULL), 0) AS silent FROM push_subscriptions WHERE member_id = ?').bind(member.id).first();
  return json({devices: row.devices, confirmed: row.confirmed > 0, received: row.received > 0, silent: row.silent > 0});
+}
+
+// Per i referenti: manda subito una notifica di prova a ogni dispositivo e restituisce l'esito di ciascuno.
+export async function diagnostic({env, db}) {
+ const devices = await testAll(env, db);
+ return json({devices, sent: devices.filter(d => d.ok).length, failed: devices.filter(d => !d.ok).length});
+}
+
+// Per i referenti: registro delle notifiche degli ultimi giorni, con il riepilogo per tipo di telefono.
+export async function log({url, db}) {
+ const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 7, 1), 30);
+ const since = Math.floor(Date.now() / 1000) - days * 86400;
+ const {results} = await db.prepare(`SELECT l.id, m.pseudonym AS name, l.service, l.title, l.status, l.error, l.sent_at AS sentAt, l.shown_at AS shownAt
+  FROM push_log l JOIN members m ON m.id = l.member_id WHERE l.sent_at >= ? ORDER BY l.sent_at DESC, l.id DESC LIMIT 60`).bind(since).all();
+ const {results: byService} = await db.prepare(`SELECT service, COUNT(*) AS sent, SUM(status BETWEEN 200 AND 299) AS accepted, SUM(shown_at IS NOT NULL) AS shown,
+   SUM(NOT (status BETWEEN 200 AND 299)) AS failed
+  FROM push_log WHERE sent_at >= ? GROUP BY service`).bind(since).all();
+ return json({days, entries: results, byService});
 }
 
 // Per i referenti: chi ha attivato le notifiche e se la prova è andata a buon fine (mai l'identificativo del dispositivo).

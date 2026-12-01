@@ -5,7 +5,7 @@ import {notifyOrganizers} from '../lib/notify.mjs';
 // Tabelle con dati del socio (colonna member_id). Le chiavi segrete (sessioni, link, password, chiavi push) non si esportano.
 const EXPORT_TABLES = ['accessi', 'bookings', 'attendance', 'chore_logs', 'chore_assignments', 'awards', 'trophies_awarded', 'redemptions',
  'time_offers', 'proposals', 'proposal_votes', 'notifications', 'learning_journal', 'achievement_sharing', 'team_signups', 'daily_wheel',
- 'bonus_xp', 'team_badges', 'feedback', 'joy_rewards', 'joy_cosmetic', 'aula_preferences', 'app_visit_days'];
+ 'bonus_xp', 'team_badges', 'feedback', 'joy_rewards', 'joy_cosmetic', 'aula_preferences', 'app_visit_days', 'push_log'];
 
 // GDPR art. 20: tutti i dati del socio in un file JSON.
 export async function exportData({db, member}) {
@@ -27,7 +27,7 @@ export async function exportData({db, member}) {
 // GDPR art. 17: elimina l'account. Nome, email, contatti, notifiche, diario e testi scritti spariscono;
 // ingressi, missioni e premi restano solo come numeri, legati a un «Ex socio» senza dati personali.
 const DELETE_TABLES = ['sessions', 'login_links', 'password_tokens', 'push_subscriptions', 'notifications', 'learning_journal',
- 'achievement_sharing', 'aula_preferences', 'time_offers', 'proposals', 'proposal_votes', 'feedback', 'joy_cosmetic', 'team_signups', 'auto_checkouts'];
+ 'achievement_sharing', 'aula_preferences', 'time_offers', 'proposals', 'proposal_votes', 'feedback', 'joy_cosmetic', 'team_signups', 'auto_checkouts', 'push_log'];
 
 export async function deleteAccount({request, db, member}) {
  const body = await readJson(request);

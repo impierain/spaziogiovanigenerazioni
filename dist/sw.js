@@ -1,4 +1,4 @@
-// Riceve le notifiche push, apre l'app quando si tocca la notifica e tiene una copia delle pagine per usarle senza rete. Versione 6.
+// Riceve le notifiche push, apre l'app quando si tocca la notifica e tiene una copia delle pagine per usarle senza rete. Versione 7.
 // La nuova versione si attiva subito, senza aspettare che tutte le finestre dell'app si chiudano (su iPhone restano aperte a lungo).
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
@@ -33,7 +33,7 @@ self.addEventListener('push', event => {
  // Notifica di prova: il dispositivo avvisa da solo il sito che è arrivata (verifica tecnica, senza bisogno di toccarla).
  const ack = data.token ? post('/api/push/received', data.token).catch(() => {}) : Promise.resolve();
  // Ogni notifica mostrata viene segnalata al sito: così si sa quali telefoni le ricevono davvero.
- const reportShown = shown.then(() => self.registration.pushManager.getSubscription()).then(sub => sub && fetch('/api/push/shown', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({endpoint: sub.endpoint})})).catch(() => {});
+ const reportShown = shown.then(() => self.registration.pushManager.getSubscription()).then(sub => sub && fetch('/api/push/shown', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({endpoint: sub.endpoint, lid: data.lid || null})})).catch(() => {});
  event.waitUntil(Promise.all([shown, ack, reportShown]));
 });
 const openApp = url => self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {

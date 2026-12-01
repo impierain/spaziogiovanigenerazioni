@@ -92,6 +92,7 @@ const routes = [
  ['GET', '/api/chore-types', 'member', chores.listTypes],
  ['POST', '/api/chore-types', 'organizer', chores.createType],
  ['PATCH', '/api/chore-types/:id', 'organizer', chores.updateType],
+ ['DELETE', '/api/chore-types/:id', 'organizer', chores.deleteType],
  ['GET', '/api/chores', 'member', chores.listLogs],
  ['POST', '/api/chores', 'member', chores.createLog],
  ['POST', '/api/chores/:id/verify', 'organizer', chores.verify],

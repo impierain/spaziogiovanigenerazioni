@@ -50,6 +50,22 @@ export async function updateType({request, db, params}) {
  return json({type: typeShape(row)});
 }
 
+const PROTECTED_TYPES = ['prima-visita', 'assemblea', 'verde'];
+
+export async function deleteType({db, params}) {
+ const type = await db.prepare('SELECT id FROM chore_types WHERE id = ?').bind(params.id).first();
+ if (!type) fail(404, 'Missione non trovata.');
+ if (PROTECTED_TYPES.includes(params.id)) fail(409, 'Questa missione è usata dal sistema e non si può eliminare: puoi solo disattivarla.');
+ const done = await db.prepare(`SELECT COUNT(*) AS n FROM chore_logs WHERE chore_type_id = ? AND status = 'verified'`).bind(params.id).first();
+ if (done.n) fail(409, `Questa missione è già stata completata ${done.n} ${done.n === 1 ? 'volta' : 'volte'} e ha dato XP ai soci: eliminarla li cancellerebbe. Disattivala invece.`);
+ await db.batch([
+  db.prepare('DELETE FROM chore_assignments WHERE type_id = ?').bind(params.id),
+  db.prepare('DELETE FROM chore_logs WHERE chore_type_id = ?').bind(params.id),
+  db.prepare('DELETE FROM chore_types WHERE id = ?').bind(params.id)
+ ]);
+ return json({ok: true});
+}
+
 const logSql = `SELECT l.id, l.chore_type_id AS typeId, c.name AS choreName, l.member_id AS memberId,
   m.pseudonym AS memberName, l.note, l.status, l.xp, l.cheese, l.requested_at AS requestedAt, l.decided_at AS decidedAt
   FROM chore_logs l JOIN chore_types c ON c.id = l.chore_type_id JOIN members m ON m.id = l.member_id`;

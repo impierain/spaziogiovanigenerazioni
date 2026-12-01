@@ -186,6 +186,7 @@ const actions={
  async out(id){await run(()=>api('/access',{method:'POST',body:{memberId:id,direction:'OUT'}}),'Uscita registrata.');},
  async verify(id){let r;await run(async()=>{r=await api(`/chores/${encodeURIComponent(id)}/verify`,{method:'POST',body:{}});},null,{rerender:false})&&(say(r.outcome.cheeseCapped?'Confermata. I Tumazzi sono stati ridotti per il limite settimanale.':'Missione confermata.'),await render());},
  async reject(id){await run(()=>api(`/chores/${encodeURIComponent(id)}/reject`,{method:'POST',body:{}}),'Missione respinta.');},
+ async choreDelete(id){await run(()=>api(`/chore-types/${encodeURIComponent(id)}`,{method:'DELETE'}),'Missione eliminata.',{rerender:true});},
  async choreActive(id,el){await run(()=>api(`/chore-types/${encodeURIComponent(id)}`,{method:'PATCH',body:{active:el.dataset.active==='1'}}),'Catalogo aggiornato.');},
  async 'act-status'(id,el){await run(()=>api(`/activities/manage/${encodeURIComponent(id)}`,{method:'PATCH',body:{status:el.dataset.status}}),'Attività aggiornata.');},
  async 'bk-confirm'(id,el){await run(()=>api(`/activities/${encodeURIComponent(id)}/confirm`,{method:'POST',body:{memberId:el.dataset.member}}),'Prenotazione confermata.');},
@@ -231,6 +232,7 @@ function actionConfirmation(el){
  if(a==='status'&&el.dataset.status!=='active')return 'Cambiare lo stato del socio? Il suo accesso potrebbe essere limitato.';
  if(a==='role')return 'Cambiare il ruolo e i permessi di questo socio?';
  if(a==='act-status'&&el.dataset.status!=='published')return 'Ritirare o annullare questa attività? Non sarà più prenotabile.';
+ if(a==='choreDelete')return 'Eliminare definitivamente questa missione? Sparirà dal catalogo e le eventuali richieste in attesa o assegnazioni collegate verranno cancellate. Non si può annullare.';
  if(['rewardActive','choreActive'].includes(a)&&el.dataset.active!=='1')return 'Disattivare questo elemento del catalogo?';
  return destructiveActions[a];
 }

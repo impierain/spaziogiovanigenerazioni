@@ -19,6 +19,7 @@ tokens = {m: secrets.token_hex(32) for m in ('socio', 'referente')}
 sql = "INSERT INTO members (id,email,pseudonym,role,status) VALUES ('socio','socio@example.test','Socio Prova','participant','approved'),('referente','ref@example.test','Referente Prova','organizer','approved');"
 for m, t in tokens.items():
     sql += f"INSERT INTO sessions (token_hash,member_id,expires_at) VALUES ('{hashlib.sha256(t.encode()).hexdigest()}','{m}',unixepoch()+3600);"
+sql += "INSERT INTO accessi (id,member_id,direction,at,source) VALUES (901,'socio','IN',unixepoch()-30000,'pannello'),(902,'socio','OUT',unixepoch()-22800,'pannello');INSERT INTO auto_checkouts (out_id,in_id,member_id,estimated_at) VALUES (902,901,'socio',unixepoch()-22800);"
 sql += "INSERT INTO activities (id,name,starts_at,capacity,status,verification_rule) VALUES ('att1','Serata giochi',unixepoch()+86400,10,'published','Presenza');"
 r = wrangler('d1', 'execute', 'DB', '--local', '--persist-to', STATE, '--command', sql)
 assert r.returncode == 0, r.stdout + r.stderr
@@ -63,6 +64,22 @@ try:
                     page.keyboard.press('Escape')
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
             ctx.close()
+        # Uscita registrata in automatico: pop-up all'apertura del sito, «Va bene così» lo chiude e non torna
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
+        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        page = ctx.new_page()
+        page.goto(f'{BASE}/#home')
+        page.wait_for_selector('dialog[open]', timeout=15000)
+        if 'Uscita registrata in automatico' not in page.inner_text('dialog[open]'):
+            failures.append('pop-up uscita automatica: testo mancante')
+        page.click('dialog[open] [data-do=ok]')
+        page.wait_for_function("!document.querySelector('dialog[open]')", timeout=5000)
+        page.goto(f'{BASE}/#correggi-uscita')
+        try:
+            page.wait_for_function("document.querySelector('main')?.innerText.toLowerCase().includes('nessuna uscita da controllare')", timeout=15000)
+        except Exception:
+            failures.append('uscita automatica: ancora in sospeso dopo la conferma: ' + page.inner_text('main')[:300])
+        ctx.close()
         browser.close()
 finally:
     os.killpg(server.pid, signal.SIGTERM)

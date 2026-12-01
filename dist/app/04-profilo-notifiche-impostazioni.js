@@ -177,10 +177,11 @@ async function pushCard(){
  const on=await pushOn();
  const st=on?await api('/push/status').catch(()=>({confirmed:true})):{confirmed:false,received:false};
  const text=!on?'Vuoi ricevere notifiche dall’app? Attivale: ti mandiamo una notifica di prova e, se ti arriva e la confermi, ricevi 1 Tumazzu in regalo (una sola volta). Poi i promemoria arrivano sul telefono, senza email, e puoi disattivarle quando vuoi.'
+  :st.silent?'Sono attive, ma le ultime notifiche non risultano mostrate dal telefono. Controlla che l’app non sia silenziata o in «Non disturbare» e che le notifiche siano consentite nelle impostazioni del telefono; poi rimanda la prova.'
   :st.confirmed?'Sono attive e verificate su questo dispositivo: il promemoria «Sei ancora in sede?» arriva qui, senza email.'
   :st.received?'La notifica di prova è arrivata sul tuo dispositivo! Conferma per ricevere 1 Tumazzu.'
   :'Sono attive, ma la notifica di prova non risulta ancora arrivata. Se la vedi sul telefono toccala; altrimenti rimandala.';
- return card(`<h3>Notifiche sul telefono</h3><p>${text}</p>${btn(on?'Disattiva le notifiche':'Attiva le notifiche','push-toggle','',{secondary:on})}${on&&st.received&&!st.confirmed?' '+btn('Sì, mi è arrivata','push-confirm'):''}${on&&!st.confirmed&&!st.received?' '+btn('Rimanda la notifica di prova','push-resend'):''}`);
+ return card(`<h3>Notifiche sul telefono</h3><p>${text}</p>${btn(on?'Disattiva le notifiche':'Attiva le notifiche','push-toggle','',{secondary:on})}${on&&st.received&&!st.confirmed?' '+btn('Sì, mi è arrivata','push-confirm'):''}${on&&((!st.confirmed&&!st.received)||st.silent)?' '+btn('Rimanda la notifica di prova','push-resend'):''}`);
 }
 async function togglePush(){
  const reg=await navigator.serviceWorker.ready;

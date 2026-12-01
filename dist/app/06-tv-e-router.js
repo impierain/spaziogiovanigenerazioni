@@ -9,7 +9,7 @@ async function notifiche(){
  const fb=isOrganizer()?await api('/feedback/summary').catch(()=>null):null;
  const fbCard=fb&&fb.count?section('Valutazioni della webapp',card(`<p><strong>${String(fb.average).replace('.',',')}</strong> su 5 · ${fb.count} ${fb.count===1?'valutazione':'valutazioni'} (anonime)</p>${[5,4,3,2,1].map(n=>bar(fb.spread[n]||0,Math.max(...Object.values(fb.spread)),n+' stelle')).join('')}${fb.comments.length?`<h3>Ultimi commenti</h3><ul>${fb.comments.map(c=>`<li>${c.rating}/5 · ${esc(c.message)} <span class="muted">${dateShort(c.createdAt)}</span></li>`).join('')}</ul>`:''}`)):'';
  const pv=isOrganizer()?await api('/push/overview').catch(()=>null):null;
- const pvCard=pv?section('Notifiche sul telefono',card(`<p><strong>${pv.members.length}</strong> su ${pv.totalMembers} soci hanno attivato le notifiche (${pv.members.filter(m=>m.verified).length} verificate).</p>${pv.members.length?`<ul>${pv.members.map(m=>`<li>${esc(m.name)} · ${m.verified?'✓ verificata':m.received?'notifica ricevuta, manca la conferma':'in attesa di conferma'}${m.devices>1?' · '+m.devices+' dispositivi':''}</li>`).join('')}</ul>`:''}`)):'';
+ const pvCard=pv?section('Notifiche sul telefono',card(`<p><strong>${pv.members.length}</strong> su ${pv.totalMembers} soci hanno attivato le notifiche (${pv.members.filter(m=>m.verified).length} verificate).</p>${pv.members.length?`<ul>${pv.members.map(m=>`<li>${esc(m.name)} · ${m.silent?'⚠ le notifiche non risultano mostrate':m.verified?'✓ verificata':m.received?'notifica ricevuta, manca la conferma':'in attesa di conferma'}${m.devices>1?' · '+m.devices+' dispositivi':''}</li>`).join('')}</ul>`:''}`)):'';
  const html=title('Notifiche','Esiti delle operazioni e avvisi che ti riguardano.')+fbCard+pvCard+
   section('Bacheca',items.length?`<div class="notice-list">${items.map(n=>`<article class="card notice-item notice-${n.level} ${n.read?'':'notice-unread'}"><span class="notice-icon" aria-hidden="true">${levelIcon[n.level]||'ℹ'}</span><div><h3>${esc(missionWording(n.title))}${n.read?'':' '+badge('Nuova')}</h3>${n.body?`<p>${esc(missionWording(n.body))}</p>`:''}<p class="muted">${dateShort(n.createdAt)}</p></div></article>`).join('')}</div>`:card('<p>Nessuna notifica per ora. Qui compariranno gli esiti degli invii email e gli avvisi su prenotazioni e missioni.</p>'));
  if(d.unread){api('/notifications/read',{method:'POST',body:{all:true}}).then(r=>{S.unread=r.unread??0;renderChrome('');}).catch(()=>{});}
@@ -21,7 +21,32 @@ const loadQr=()=>window.qrcode?Promise.resolve():new Promise((ok,ko)=>{const s=d
 function qrSvg(text,label){const q=window.qrcode(0,'M');q.addData(text);q.make();return `<div class="qr-box" role="img" aria-label="${esc(label||'QR code')}">${q.createSvgTag({scalable:true,margin:2})}</div>`;}
 const checkinUrl=code=>`${location.origin}/#ingresso/${code}`;
 let scan=null;
-// Pagina aperta dalla notifica «Sei ancora in sede?» (e su iPhone, dove i pulsanti della notifica non ci sono).
+// Uscita registrata in automatico: il socio la conferma o scrive l'ora vera. Stesso modulo in home, in pagina e nel pop-up.
+const hm=ts=>fmt(ts,{hour:'2-digit',minute:'2-digit'});
+function autoOutText(o){return `${fmt(o.inAt,{weekday:'long',day:'numeric',month:'long'})} non hai risposto all’avviso «Sei ancora in sede?», quindi abbiamo registrato la tua uscita alle <strong>${hm(o.outAt)}</strong>. Se non è giusta, scrivi a che ora sei uscito davvero.`;}
+function autoOutForm(o){return `<p>${autoOutText(o)}</p>${form('autoout-fix',field('time','Ora di uscita','time',`required value="${hm(o.outAt)}"`),'Correggi l’ora',{id:o.id})}<p>${btn('Va bene così','autoout-ok',o.id,{secondary:true})}</p>`;}
+async function autoOutPrompt(page){
+ const o=S.autoOut;
+ if(!o||!S.me||page==='correggi-uscita'||popupUsed||document.querySelector('dialog[open]')||snoozed('autoout-later',0.25))return;
+ popupUsed=true;
+ const dialog=document.createElement('dialog');dialog.className='confirm-dialog';dialog.setAttribute('aria-labelledby','autoout-title');
+ dialog.innerHTML=`<h2 id="autoout-title">Uscita registrata in automatico</h2><p>${autoOutText(o)}</p><label>Ora di uscita<input type="time" name="time" required value="${hm(o.outAt)}"></label><form method="dialog"><button type="button" data-do="fix">Correggi l’ora</button><button type="button" data-do="ok">Va bene così</button><button value="later" class="secondary">Più tardi</button></form>`;
+ dialog.addEventListener('click',async e=>{
+  const what=e.target.closest('[data-do]')?.dataset.do;if(!what)return;
+  try{
+   await api('/sede/uscita-automatica',{method:'POST',body:{id:o.id,answer:what==='fix'?'ora':'ok',time:dialog.querySelector('input[name=time]').value}});
+   S.autoOut=null;dialog.dataset.done='1';dialog.close();say(what==='fix'?'Ora di uscita corretta. Grazie!':'Va bene, grazie!');render();
+  }catch(err){say(err.message||'Non sono riuscito a salvare.',true);}
+ });
+ dialog.addEventListener('close',()=>{if(!dialog.dataset.done)pref.set('autoout-later',String(Date.now()));dialog.remove();},{once:true});
+ document.body.append(dialog);dialog.showModal();
+}
+async function correggiUscita(){
+ if(!S.me)return needLogin();
+ const {pending}=await api('/sede/uscita-automatica');S.autoOut=pending;
+ return title('Uscita registrata in automatico','')+card(pending?autoOutForm(pending):'<p>Non c’è nessuna uscita da controllare. Grazie!</p>'+link('Vai alla home','#home'));
+}
+// Pagina aperta dalla notifica «Sei ancora in sede?" (e su iPhone, dove i pulsanti della notifica non ci sono).
 async function ancoraInSede(){
  if(!S.me)return needLogin();
  const d=await api('/sede/stato');
@@ -102,7 +127,7 @@ async function render(focus=false){
  if(!S.loaded)await loadSession();
  else if(S.me){await refreshTotals();checkLevelUp();}
  document.body.classList.toggle('tv',page==='tv');
- const known=['comunita','assemblea','trofei','mercato','putia','banca','proposte','paese','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede'];
+ const known=['comunita','assemblea','trofei','mercato','putia','banca','proposte','paese','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita'];
  const active=known.includes(page)?page:'';
  renderChrome(active);
  await recordAppDay();
@@ -129,6 +154,7 @@ async function render(focus=false){
   else if(page==='notifiche-ok')html=await notificheOk(detail);
   else if(page==='tv')html=await tvPage();
   else if(page==='ancora-in-sede')html=await ancoraInSede();
+  else if(page==='correggi-uscita')html=await correggiUscita();
   else if(page==='ingresso')html=await ingressoPage(detail);
   else if(page==='cartello')html=await cartello(detail);
   else if(page==='accedi')html=accedi(detail);
@@ -148,7 +174,7 @@ async function render(focus=false){
  if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me?feedbackLink+' · ':''}${privacyLink}</footer>`);
  if(!['tv','cartello'].includes(page)&&!main.querySelector('#mu-popover'))main.insertAdjacentHTML('beforeend',mu(page));
  main.removeAttribute('aria-busy');
- if(!['tv','cartello','ingresso','imposta-password'].includes(page))appPrompt(page).catch(()=>{}).then(feedbackPrompt);
+ if(!['tv','cartello','ingresso','imposta-password'].includes(page))autoOutPrompt(page).catch(()=>{}).then(()=>appPrompt(page)).catch(()=>{}).then(feedbackPrompt);
  if(page==='tv')fitTv();
  window.CCAJoy?.afterRender();
  if(focus){

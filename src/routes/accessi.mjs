@@ -50,10 +50,11 @@ export async function list({url, db, member}) {
  const limit = integer(url.searchParams.get('limit') || 200, 'Limite', {min: 1, max: 1000});
  const filter = memberId ? 'AND a.member_id = ?' : '';
  const bindings = memberId ? [from, to, memberId, limit] : [from, to, limit];
- const {results} = await db.prepare(`SELECT a.id, a.member_id AS memberId, m.pseudonym AS name, a.direction, a.at, a.source
-  FROM accessi a JOIN members m ON m.id = a.member_id
+ const {results} = await db.prepare(`SELECT a.id, a.member_id AS memberId, m.pseudonym AS name, a.direction, a.at, a.source,
+   c.out_id IS NOT NULL AS auto, c.corrected_at IS NOT NULL AS corrected
+  FROM accessi a JOIN members m ON m.id = a.member_id LEFT JOIN auto_checkouts c ON c.out_id = a.id
   WHERE a.at >= ? AND a.at <= ? ${filter} ORDER BY a.at DESC, a.id DESC LIMIT ?`).bind(...bindings).all();
- return json({accessi: results});
+ return json({accessi: results.map(r => ({...r, auto: !!r.auto, corrected: !!r.corrected}))});
 }
 
 // Chi è in sede adesso: ultimo movimento = ingresso, non più vecchio di 16 ore.

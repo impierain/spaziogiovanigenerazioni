@@ -85,7 +85,10 @@ export async function sendPush(env, db, memberId, {title, body, url = '/', ...ex
      headers: {Authorization: await vapidHeader(keys, sub.endpoint, env.VAPID_SUBJECT || 'mailto:spaziogiovanigenerazioni@gmail.com'), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '3600', Urgency: 'normal'},
      body: await encryptPayload(payload, sub.p256dh, sub.auth)
     });
-    if (response.ok) delivered++;
+    if (response.ok) {
+     delivered++;
+     await db.prepare('UPDATE push_subscriptions SET unseen = unseen + 1, last_sent_at = unixepoch() WHERE id = ?').bind(sub.id).run().catch(() => {});
+    }
     else if (response.status === 404 || response.status === 410) await db.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(sub.id).run();
    } catch { /* un dispositivo irraggiungibile non ferma gli altri */ }
   }

@@ -211,9 +211,12 @@ export async function autoCheckouts(env, nowMs = Date.now()) {
    await recordAccess(db, {memberId: r.memberId, direction: 'OUT', at: outAt, source: 'pannello', recordedBy: null});
   } catch { continue; }
   done++;
-  const text = `Non hai risposto al promemoria, quindi abbiamo registrato la tua uscita alle ${hourMinute(outAt)} (due ore dopo l'ingresso). Se sei rimasto in sede più a lungo, chiedi a un referente di correggere.`;
+  // Resta segnata come automatica: il socio può confermarla o correggere l'ora quando riapre il sito.
+  const out = await db.prepare(`SELECT id FROM accessi WHERE member_id = ? AND direction = 'OUT' AND at = ?`).bind(r.memberId, outAt).first();
+  if (out) await db.prepare('INSERT OR IGNORE INTO auto_checkouts (out_id, in_id, member_id, estimated_at) VALUES (?, ?, ?, ?)').bind(out.id, r.id, r.memberId, outAt).run();
+  const text = `Non hai risposto al promemoria, quindi abbiamo registrato la tua uscita alle ${hourMinute(outAt)}. Se non è l'ora giusta, apri il sito e scrivi a che ora sei uscito davvero.`;
   await notify(db, r.memberId, {kind: 'promemoria', level: 'info', title: 'Uscita registrata in automatico', body: text});
-  await sendPush(env, db, r.memberId, {title: 'Uscita registrata in automatico', body: `Abbiamo registrato la tua uscita alle ${hourMinute(outAt)}.`, url: '/#home'});
+  await sendPush(env, db, r.memberId, {title: 'Uscita registrata in automatico', body: `Abbiamo registrato la tua uscita alle ${hourMinute(outAt)}. Tocca per correggere l'ora se è sbagliata.`, url: '/#correggi-uscita', tag: 'cca-sede'});
  }
  return done;
 }

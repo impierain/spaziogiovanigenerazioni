@@ -27,7 +27,7 @@ export async function exportData({db, member}) {
 // GDPR art. 17: elimina l'account. Nome, email, contatti, notifiche, diario e testi scritti spariscono;
 // ingressi, missioni e premi restano solo come numeri, legati a un «Ex socio» senza dati personali.
 const DELETE_TABLES = ['sessions', 'login_links', 'password_tokens', 'push_subscriptions', 'notifications', 'learning_journal',
- 'achievement_sharing', 'aula_preferences', 'time_offers', 'proposals', 'proposal_votes', 'feedback', 'joy_cosmetic', 'team_signups'];
+ 'achievement_sharing', 'aula_preferences', 'time_offers', 'proposals', 'proposal_votes', 'feedback', 'joy_cosmetic', 'team_signups', 'auto_checkouts'];
 
 export async function deleteAccount({request, db, member}) {
  const body = await readJson(request);

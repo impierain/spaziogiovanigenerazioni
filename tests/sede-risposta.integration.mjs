@@ -100,6 +100,7 @@ console.log('OK: risposta «ancora dentro»/«sono uscito», domanda ripetuta do
 
 // «Avvisa tutti i soci»: assemblea e attività, anche senza prenotazioni; solo referenti; niente doppio invio
 query("INSERT INTO members (id,email,pseudonym,role,status) VALUES ('c','c@example.test','Terzo','participant','approved')");
+{const {token,hash}=await newToken();query('INSERT INTO sessions (token_hash, member_id, expires_at) VALUES (?,?,unixepoch()+1800)',[hash,'c']);sessions.c=token;}
 const future=now+86400;
 query("INSERT INTO app_settings (key,text_value) VALUES ('next_assembly',?)",[JSON.stringify({startsAt:future,location:'Sede',agenda:[]})]);
 assert.equal((await json(await request('/assembly/notify','a','POST',{}))).status,403);
@@ -131,3 +132,44 @@ assert.equal(await jobs.sendAssemblyReminders(env,(start-8*3600+60)*1000),3);   
 assert.equal(await jobs.sendAssemblyReminders(env,(start-8*3600+120)*1000),0);  // una sola volta
 assert.equal(query("SELECT COUNT(*) AS n FROM notifications WHERE title='Assemblea: inizia tra 8 ore'",[],'first').n,3);
 console.log('OK: convocazione con avviso e promemoria a tutti i soci.');
+
+// Uscita automatica: resta segnata, il giorno dopo si conferma o si corregge l'ora
+query("DELETE FROM accessi WHERE member_id='a'");
+query("DELETE FROM reminders_sent WHERE member_id='a'");
+const t0=now-20*3600;  // ingresso ieri sera, uscita automatica a +2h
+const inId=entry('a',t0);
+query("INSERT INTO reminders_sent (kind,ref,member_id,sent_at) VALUES ('sede',?,?,?)",[String(inId),'a',t0+7200]);
+assert.equal(await jobs.autoCheckouts(env,(t0+7200+3600+60)*1000),1);
+const auto=query("SELECT * FROM auto_checkouts WHERE member_id='a'",[],'first');
+assert.ok(auto&&auto.resolved_at===null&&auto.estimated_at===t0+7200);
+const lista=(await json(await request('/access?memberId=a&from=0','b'))).body.accessi.find(x=>x.direction==='OUT');
+assert.deepEqual([lista.auto,lista.corrected],[true,false]);
+const me1=(await json(await request('/auth/me','a'))).body;
+assert.equal(me1.autoOut.id,auto.out_id);
+// ora non valida / nel futuro / altro socio
+assert.equal((await json(await request('/sede/uscita-automatica','a','POST',{id:auto.out_id,answer:'ora',time:'25:99'}))).status,400);
+assert.equal((await json(await request('/sede/uscita-automatica','b','POST',{id:auto.out_id,answer:'ok'}))).status,404);
+// correzione: un'ora tra ingresso e adesso (ingresso + 3 ore → HH:MM di Roma)
+const hhmm=sec=>new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(sec*1000));
+const fixed=await json(await request('/sede/uscita-automatica','a','POST',{id:auto.out_id,answer:'ora',time:hhmm(t0+3*3600)}));
+assert.equal(fixed.body.state,'corretta');
+const outRow=query("SELECT at FROM accessi WHERE id=?",[auto.out_id],'first');
+assert.ok(Math.abs(outRow.at-(t0+3*3600))<=59);
+assert.equal((await json(await request('/auth/me','a'))).body.autoOut,null);
+assert.equal((await json(await request('/sede/uscita-automatica','a','POST',{id:auto.out_id,answer:'ok'}))).body.state,'gia-risolta');
+
+// «Va bene così»
+const in2=entry('a',now-10*3600);
+query("INSERT INTO reminders_sent (kind,ref,member_id,sent_at) VALUES ('sede',?,?,?)",[String(in2),'a',now-8*3600]);
+assert.equal(await jobs.autoCheckouts(env,Date.now()),1);
+const auto2=query("SELECT out_id FROM auto_checkouts WHERE member_id='a' AND resolved_at IS NULL",[],'first');
+assert.equal((await json(await request('/sede/uscita-automatica','a','POST',{id:auto2.out_id,answer:'ok'}))).body.state,'ok');
+assert.equal(query("SELECT corrected_at FROM auto_checkouts WHERE out_id=?",[auto2.out_id],'first').corrected_at,null);
+
+// Notifiche push: «mostrata» azzera il conteggio; senza conferma per due volte compare l'avviso
+query("INSERT INTO push_subscriptions (member_id,endpoint,p256dh,auth,confirmed_at,received_at,last_shown_at,unseen) VALUES ('c','https://web.push.apple.com/x','k','a',1,1,1,2)");
+assert.equal((await json(await request('/auth/me','c'))).body.pushSilent,true);
+assert.equal((await json(await request('/push/status','c'))).body.silent,true);
+assert.equal((await json(await request('/push/shown','c','POST',{endpoint:'https://web.push.apple.com/x'}))).status,200);
+assert.equal((await json(await request('/auth/me','c'))).body.pushSilent,false);
+console.log('OK: uscita automatica segnata e correggibile, push mostrato/non mostrato.');

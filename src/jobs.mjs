@@ -231,6 +231,7 @@ export async function runDaily(env, nowMs = Date.now()) {
  const weekly = romeWeekday(nowMs) === 0 ? await sendWeeklySummary(env, nowMs) : 0;
  const idle = await checkMailIdle(env, nowMs);
  // Il registro delle notifiche si tiene 30 giorni.
+ await env.DB.prepare('DELETE FROM rate_limits WHERE at < ?').bind(Math.floor(nowMs / 1000) - 86400).run();
  await env.DB.prepare('DELETE FROM push_log WHERE sent_at < ?').bind(Math.floor(nowMs / 1000) - 30 * 86400).run();
  return {reminders, weekly, idle};
 }

@@ -1,5 +1,6 @@
 import {fail, json, readJson, email, text} from '../lib/http.mjs';
 import {inviteEmail, sendEmail} from '../lib/email.mjs';
+import {limit} from '../lib/ratelimit.mjs';
 import {newToken} from '../tokens.mjs';
 import {notify, notifyOrganizers, pushOrganizers} from '../lib/notify.mjs';
 
@@ -113,6 +114,7 @@ export async function update({request, db, member, params}) {
 
 
 export async function requestAccess({request, db, env}) {
+ await limit(db, request, 'accesso', {max: 5, seconds: 3600, globalMax: 60});
  const body = await readJson(request, 2048);
  const fullName = text(body.fullName, 'Nome e cognome', {max: 80});
  const address = email(body.email);

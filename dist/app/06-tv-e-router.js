@@ -64,6 +64,7 @@ async function disponibilitaPage(){
  return title('Chi apre la sede','Segna quando puoi aprire: gli orari compaiono nell’app e nella vetrina pubblica, e ricevi un promemoria un’ora prima.')+
   section('Segna la tua disponibilità',form('disp-add',field('date','Giorno','date',`required min="${ymd.slice(0,8)}01" value="${ymd}"`)+field('from','Dalle','time','required value="16:00"')+field('to','Alle','time','required value="20:00"'),'Aggiungi'))+
   section('Prossime aperture',`<div class="grid">${list}</div>`)+
+  (S.me.role==='organizer'?card(`<p>${btn('Sincronizza ora con Google Calendar','disp-sync')}</p>`):'')+
   card('<p class="muted">Puoi segnare le disponibilità anche direttamente nel Google Calendar condiviso, scrivendo «disponibile» nel titolo o usando il colore verde: l’app le legge da sola entro 15 minuti.</p>');
 }
 async function ancoraInSede(){

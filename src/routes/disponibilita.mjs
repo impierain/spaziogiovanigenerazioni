@@ -186,3 +186,14 @@ export async function sendWeeklyAvailabilityReminder(env, nowMs = Date.now()) {
  }
  return sent;
 }
+
+// Per i referenti: «Sincronizza ora» mostra subito se il collegamento con il Calendar funziona.
+export async function syncNow({env}) {
+ if (!configured(env) && !env.GOOGLE_ICAL_URL) return json({ok: false, message: 'Il collegamento con Google Calendar non è ancora impostato.'});
+ try {
+  const r = await syncCalendar(env);
+  return json({ok: true, mode: configured(env) ? 'lettura e scrittura' : 'sola lettura', ...r});
+ } catch (error) {
+  return json({ok: false, message: `Il Calendar non risponde: ${String(error.message ?? error).slice(0, 80)}`});
+ }
+}

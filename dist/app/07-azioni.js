@@ -111,6 +111,8 @@ const actions={
  },null,{rerender:true});},
  async 'autoout-fix'(_f,v,id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ora',time:v('time')}}),'Ora di uscita corretta. Grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
  async 'autoout-ok'(id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ok'}}),'Va bene, grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
+ async 'disp-add'(f,v){const a=Math.floor(new Date(`${v('date')}T${v('from')}`).getTime()/1000),b=Math.floor(new Date(`${v('date')}T${v('to')}`).getTime()/1000);if(!(b>a)){say('L’ora di fine deve essere dopo quella di inizio.');return;}await run(()=>api('/disponibilita',{method:'POST',body:{startsAt:a,endsAt:b}}),'Disponibilità segnata. Grazie!',{rerender:true});},
+ async 'disp-remove'(id){await run(()=>api(`/disponibilita/${encodeURIComponent(id)}`,{method:'DELETE'}),'Disponibilità tolta.',{rerender:true});},
  async 'sede-ancora'(id){await run(()=>api('/sede/risposta',{method:'POST',body:{id:Number(id),answer:'ancora'}}),'Va bene, ti lasciamo in sede. Ti richiediamo tra qualche ora.',{rerender:true});},
  async 'sede-uscito'(id){await run(()=>api('/sede/risposta',{method:'POST',body:{id:Number(id),answer:'uscito'}}),'Uscita registrata. A presto!',{rerender:true});},
  async 'aula-no'(){await run(()=>api('/aula/preferenza',{method:'PUT',body:{enabled:false}}),'Va bene: l’avviso è disattivato.',{rerender:true});},

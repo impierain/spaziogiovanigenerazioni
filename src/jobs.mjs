@@ -3,6 +3,7 @@ import {notify} from './lib/notify.mjs';
 import {sendPush} from './lib/webpush.mjs';
 import {recordAccess} from './routes/accessi.mjs';
 import {announceIfAlreadyOpen} from './routes/aula.mjs';
+import {syncCalendar, sendOpenerReminders, sendWeeklyAvailabilityReminder} from './routes/disponibilita.mjs';
 import {getSetting} from './routes/space.mjs';
 import {mailMember, stillInsideEmail} from './lib/emails.mjs';
 import {romeDay, romeWeekday} from './lib/time.mjs';
@@ -223,7 +224,9 @@ export async function autoCheckouts(env, nowMs = Date.now()) {
 
 // Cron ogni 15 minuti.
 export async function runFrequent(env, nowMs = Date.now()) {
- return {stillInside: await sendStillInsideReminders(env, nowMs), autoOut: await autoCheckouts(env, nowMs), aula: await announceIfAlreadyOpen(env, nowMs), custom: await sendActivityReminders(env, nowMs), assemblea: await sendAssemblyReminders(env, nowMs)};
+ let calendar = null;
+ try { calendar = await syncCalendar(env, nowMs); } catch (error) { console.warn('Calendar: sincronizzazione non riuscita', String(error)); }
+ return {calendar, aperture: await sendOpenerReminders(env, nowMs), settimanale: await sendWeeklyAvailabilityReminder(env, nowMs), stillInside: await sendStillInsideReminders(env, nowMs), autoOut: await autoCheckouts(env, nowMs), aula: await announceIfAlreadyOpen(env, nowMs), custom: await sendActivityReminders(env, nowMs), assemblea: await sendAssemblyReminders(env, nowMs)};
 }
 
 export async function runDaily(env, nowMs = Date.now()) {

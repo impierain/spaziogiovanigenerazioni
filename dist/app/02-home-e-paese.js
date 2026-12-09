@@ -22,7 +22,10 @@ function renderChrome(active){
 
 /* ---- orari, stato live, Mù, paese, albero, festa ---- */
 const clockIcon=()=>pixelIcon(shapes.clock);
-const getStatus=async()=>{try{return await api('/status');}catch{return null;}};
+const getStatus=async()=>{try{const st=await api('/status');try{st.plan=(await api('/orari')).days;}catch{}return st;}catch{return null;}};
+const dayNames=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const slotsText=d=>d.slots.length?d.slots.map(x=>`${x.from}–${x.to}`).join(' · '):'chiuso';
+const planList=plan=>`<ul class="opening-plan" aria-label="Orari dei prossimi giorni">${plan.slice(0,7).map((d,i)=>`<li class="${d.slots.length?'day-open':'day-closed'}"><strong>${i===0?'Oggi':i===1?'Domani':`${dayNames[d.weekday]} ${Number(d.date.slice(8))}`}</strong><span>${slotsText(d)}</span></li>`).join('')}</ul>`;
 const getCommunity=async()=>{try{return (await api('/community')).metrics;}catch{return null;}};
 function liveLine(st){
  if(!st)return '';
@@ -32,12 +35,19 @@ function liveLine(st){
 const openingDetails=st=>`<p><strong>${esc(st?.days||'Da mercoledì a domenica · novembre 2026')} · ${esc(st?.hours||'16:00–20:00')}</strong></p>`;
 const weekDays=[['Mon','LU','Lunedì'],['Tue','MA','Martedì'],['Wed','ME','Mercoledì'],['Thu','GI','Giovedì'],['Fri','VE','Venerdì'],['Sat','SA','Sabato'],['Sun','DO','Domenica']];
 const openDays=[['Wed','ME','Mercoledì'],['Thu','GI','Giovedì'],['Fri','VE','Venerdì'],['Sat','SA','Sabato'],['Sun','DO','Domenica']];
-const openingCard=st=>card(`<span class="eyebrow">ORARI DELLA SEDE</span><div class="stat-figure opening-time" data-opening-time>${clockIcon()}<div><strong class="metric">${esc(st?.hours||'16:00–20:00')}</strong><span class="stat-label">${esc(st?.days||'Da mercoledì a domenica · novembre 2026')}</span></div><small class="opening-now" hidden>In orario di apertura</small></div>
- <div class="week" aria-label="Giorni di apertura">${weekDays.map(([key,short,name])=>`<span class="${openDays.some(([day])=>day===key)?'day-open':'day-closed'}" data-opening-day="${key}" aria-label="${name}${openDays.some(([day])=>day===key)?'':', chiuso'}">${short}</span>`).join('')}</div>
+const openingCard=st=>{
+ const plan=st?.plan,today=plan?.[0],hasPlan=Array.isArray(plan);
+ const metric=hasPlan?(today.slots.length?slotsText(today):'Chiuso oggi'):esc(st?.hours||'16:00–20:00');
+ const label=hasPlan?'Orari reali, secondo chi può aprire':esc(st?.days||'Da mercoledì a domenica · novembre 2026');
+ return card(`<span class="eyebrow">ORARI DELLA SEDE</span><div class="stat-figure opening-time" data-opening-time ${hasPlan?`data-today="${esc(today.slots.map(x=>`${x.from}-${x.to}`).join(';'))}"`:''}>${clockIcon()}<div><strong class="metric">${metric}</strong><span class="stat-label">${label}</span></div><small class="opening-now" hidden>In orario di apertura</small></div>
+ ${hasPlan?planList(plan):`<div class="week" aria-label="Giorni di apertura">${weekDays.map(([key,short,name])=>`<span class="${openDays.some(([day])=>day===key)?'day-open':'day-closed'}" data-opening-day="${key}" aria-label="${name}${openDays.some(([day])=>day===key)?'':', chiuso'}">${short}</span>`).join('')}</div>`}
+ ${S.me?`<p class="muted">${link('Segna la tua disponibilità ad aprire','disponibilita')}</p>`:''}
  <div id="live" role="status" aria-live="polite">${liveLine(st)}</div>`,'opening');
+};
 function updateDateIndicators(){
  const {weekday,hour}=romeNow();
- const scheduled=openDays.some(([day])=>day===weekday)&&hour>=16&&hour<20;
+ const nowHm=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+ const scheduled=main.querySelector('[data-today]')?[...main.querySelectorAll('[data-today]')].some(el=>el.dataset.today.split(';').filter(Boolean).some(x=>{const [a,b]=x.split('-');return nowHm>=a&&nowHm<b;})):openDays.some(([day])=>day===weekday)&&hour>=16&&hour<20;
  main.querySelectorAll('[data-opening-day]').forEach(el=>{
   if(el.dataset.openingDay===weekday)el.setAttribute('aria-current','date');
   else el.removeAttribute('aria-current');

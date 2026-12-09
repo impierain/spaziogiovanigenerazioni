@@ -122,4 +122,16 @@ const sat=new Date();sat.setUTCDate(sat.getUTCDate()+((5-((sat.getUTCDay()+6)%7)
 const sent=await sendWeeklyAvailabilityReminder(env,sat.getTime());
 assert.ok(sent>=1);assert.equal(await sendWeeklyAvailabilityReminder(env,sat.getTime()),0);
 assert.equal(await sendWeeklyAvailabilityReminder(env,sat.getTime()-86400000),0);
+// sola lettura con indirizzo iCal (nessuna chiave): giorni, fusi orari e righe spezzate
+const {parseIcs}=await import(pathToFileURL(join(root,'src/lib/ical.mjs')));
+const ics=['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:aa1@google.com','DTSTART:20261210T150000Z','DTEND:20261210T190000Z','SUMMARY:Giorgia dispo',' nibile','STATUS:CONFIRMED','END:VEVENT','BEGIN:VEVENT','UID:aa2@google.com','DTSTART;TZID=Europe/Rome:20261211T170000','DTEND;TZID=Europe/Rome:20261211T200000','SUMMARY:Assemblea','END:VEVENT','BEGIN:VEVENT','UID:aa3@google.com','DTSTART;VALUE=DATE:20261212','DTEND;VALUE=DATE:20261213','SUMMARY:Tutto il giorno disponibile','END:VEVENT','END:VCALENDAR'].join('\r\n');
+const parsed=parseIcs(ics);assert.equal(parsed.length,2);assert.equal(parsed[0].summary,'Giorgia disponibile');assert.equal(parsed[1].start,Date.UTC(2026,11,11,16,0)/1000);
+delete env.GOOGLE_SA_KEY;query("DELETE FROM availability");
+const t1=new Date(Date.now()+2*86400000);t1.setUTCHours(15,0,0,0);const z=d=>d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+const ics2=['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:x1','DTSTART:'+z(t1),'DTEND:'+z(new Date(t1.getTime()+4*3600000)),'SUMMARY:Giorgia disponibile','END:VEVENT','END:VCALENDAR'].join('\r\n');
+env.GOOGLE_ICAL_URL='https://calendar.example/secret.ics';
+const fakeIcs=async()=>new Response(ics2);
+r=await syncCalendar(env,Date.now(),fakeIcs);assert.equal(r.added,1);
+const row=query("SELECT id,member_id,source FROM availability",[],'all').results[0];assert.equal(row.member_id,'a');assert.equal(row.source,'calendar');
+assert.equal((await request('/disponibilita/'+row.id,'a','DELETE')).status,409);
 console.log('ok disponibilita');

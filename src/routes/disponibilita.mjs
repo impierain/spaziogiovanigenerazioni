@@ -2,6 +2,7 @@ import {fail, integer, json, readJson} from '../lib/http.mjs';
 import {romeDay, romeDayStart, romeWall, romeWeekStart, romeWeekday} from '../lib/time.mjs';
 import {notify, notifyOrganizers} from '../lib/notify.mjs';
 import {sendPush} from '../lib/webpush.mjs';
+import {readIcal} from '../lib/ical.mjs';
 import {configured, listEvents, insertEvent, deleteEvent, AVAILABILITY_COLOR} from '../lib/gcal.mjs';
 
 const DAYS_AHEAD = 90;
@@ -63,6 +64,7 @@ export async function remove({env, db, member, params}) {
  const row = await db.prepare('SELECT id, member_id, gcal_id FROM availability WHERE id = ?').bind(Number(params.id)).first();
  if (!row) fail(404, 'Disponibilità non trovata.');
  if (row.member_id !== member.id && member.role !== 'organizer') fail(403, 'Puoi togliere solo le tue disponibilità.');
+ if (row.gcal_id && !configured(env)) fail(409, 'Questa disponibilità arriva dal Google Calendar: toglila da lì e sparirà anche qui.');
  await db.prepare('DELETE FROM availability WHERE id = ?').bind(row.id).run();
  if (row.gcal_id && configured(env)) {
   try { await deleteEvent(env, row.gcal_id); } catch (error) { console.warn('Calendar: cancellazione non riuscita', String(error)); }
@@ -101,11 +103,12 @@ export const isAvailability = e => e.colorId === AVAILABILITY_COLOR || /disponib
 
 // Ogni 15 minuti: il Calendar entra nell'app, e ciò che è nato nell'app e non è ancora nel Calendar ci va.
 export async function syncCalendar(env, nowMs = Date.now(), fetcher = fetch) {
- if (!configured(env)) return {skipped: true};
+ const writable = configured(env);
+ if (!writable && !env.GOOGLE_ICAL_URL) return {skipped: true};
  const now = Math.floor(nowMs / 1000);
  const from = romeDayStart(nowMs);
  const to = from + DAYS_AHEAD * 86400;
- const events = (await listEvents(env, from, to, fetcher)).filter(isAvailability);
+ const events = (writable ? await listEvents(env, from, to, fetcher) : await readIcal(env.GOOGLE_ICAL_URL, from, to, fetcher)).filter(isAvailability);
  const {results: members} = await env.DB.prepare(`SELECT id, email, pseudonym, COALESCE(full_name, '') AS full_name FROM members WHERE status = 'approved'`).all();
  const {results: rows} = await env.DB.prepare('SELECT id, gcal_id, starts_at, ends_at FROM availability WHERE starts_at >= ? AND starts_at < ?').bind(from, to).all();
  const known = new Map(rows.filter(r => r.gcal_id).map(r => [r.gcal_id, r]));
@@ -128,7 +131,7 @@ export async function syncCalendar(env, nowMs = Date.now(), fetcher = fetch) {
  for (const [gcal, row] of known) {
   if (!seen.has(gcal)) { await env.DB.prepare('DELETE FROM availability WHERE id = ?').bind(row.id).run(); removed++; }
  }
- const {results: pending} = await env.DB.prepare(`SELECT a.id, a.starts_at, a.ends_at, COALESCE(m.pseudonym, NULLIF(a.label, ''), 'Disponibilità') AS name
+ const {results: pending} = !writable ? {results: []} : await env.DB.prepare(`SELECT a.id, a.starts_at, a.ends_at, COALESCE(m.pseudonym, NULLIF(a.label, ''), 'Disponibilità') AS name
   FROM availability a LEFT JOIN members m ON m.id = a.member_id WHERE a.gcal_id IS NULL AND a.ends_at > ?`).bind(now).all();
  for (const r of pending) {
   const gcal = await insertEvent(env, `${r.name} disponibile`, r.starts_at, r.ends_at, fetcher);

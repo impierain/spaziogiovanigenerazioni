@@ -39,9 +39,9 @@ const worldPlaceInfo={
  piazza:{intro:'Porta un’idea e partecipa alle scelte.',features:['pubblicare una proposta per lo spazio.','leggere le idee delle altre persone.','votare le proposte aperte.'],actions:[['Proposte e voti','proposte']]}
 };
 function worldLinks(explain=false){return worldPlaces.map(([id,name,desc,route],i)=>`<a class="world-place-card" href="#${route}" data-world-place="${id}" ${explain?'data-world-preview aria-haspopup="dialog"':''}><span class="world-place-number">${i+1}</span><img src="art/edifici/${id}.svg" width="64" height="64" alt=""><span><strong>${name}</strong><small>${desc}</small></span></a>`).join('');}
-function worldMap(){
- const last=worldPlaces.find(p=>p[0]===pref.get('world-place-'+(S.me?.id||'guest'),''));
- const key=Object.hasOwn(animals,S.me?.avatarSpecies)?S.me.avatarSpecies:'mucca';
+function worldMap(member=S.me){
+ const last=worldPlaces.find(p=>p[0]===pref.get('world-place-'+(member?.id||'guest'),''));
+ const key=Object.hasOwn(animals,member?.avatarSpecies)?member.avatarSpecies:'mucca';
  return section('Esplora il paese',`<div class="world-section"><p class="section-intro">Scegli un luogo per scoprire cosa puoi fare.</p><div class="world-map"><img class="scenery-day" src="art/paesaggi/borgo-v2-giorno.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="Mappa di Cca Siemmu, tra borghi, boschi e pareti calcaree"><img class="scenery-night" src="art/paesaggi/borgo-v2-notte.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="La mappa del paese di notte">${worldPlaces.map(([id,name,desc,route,x,y],i)=>`<button type="button" class="world-pin" data-world-place="${id}" style="left:${x}%;top:${y}%" aria-haspopup="dialog" aria-label="${name}: ${desc}. Scopri cosa puoi fare"><span>${i+1}</span><strong>${name}<small>${desc}</small></strong></button>`).join('')}<img class="world-player" style="left:${last?last[4]:49}%;top:${last?last[5]+6:68}%" src="art/micro/${key}.svg" width="48" height="48" alt="Il tuo minisprite sulla mappa"></div><div class="world-mobile-route">${worldLinks(true)}</div><div class="world-map-tools"><label class="world-walk-option"><input type="checkbox" data-world-walk ${pref.get('world-walk','false')==='true'?'checked':''}> Anima il minisprite</label><button type="button" class="secondary" data-world-menu>Menu rapido</button><a class="text-link" href="#paese">U paisi crisci →</a></div></div>`);
 }
 function openWorldPlace(id){
@@ -56,7 +56,14 @@ let worldTravelTimer,worldStepTimer;
 function stopWorldTravel(){clearTimeout(worldTravelTimer);clearInterval(worldStepTimer);}
 function openWorldMenu(){
  let dialog=document.getElementById('world-menu');if(!dialog){dialog=document.createElement('dialog');dialog.id='world-menu';document.body.append(dialog);}
- dialog.innerHTML=`<div class="world-menu-head"><h2>Menu rapido</h2><form method="dialog"><button aria-label="Chiudi il menu rapido" class="secondary">×</button></form></div><div class="world-menu-grid">${worldLinks()}</div><div class="world-extra"><a href="#calendario">Calendario</a><a href="#banca">Banca del tempo</a><a href="#presenze">Statistiche personali</a>${isOrganizer()?'<a href="#referenti">Area referenti</a>':''}${!S.me?'<a href="#accedi">Accedi o richiedi le credenziali</a>':''}</div>`;
+ const memberView=S.me&&!document.body.classList.contains('discovery');
+ const links=memberView
+  ? `<div class="world-menu-grid">${worldLinks()}</div><div class="world-extra"><a href="#calendario">Calendario</a><a href="#profilo">Profilo</a><a href="#banca">Banca del tempo</a><a href="#presenze">Statistiche personali</a>${isOrganizer()?'<a href="#referenti">Area referenti</a>':''}</div>`
+  : `<div class="world-extra"><a href="#scopri">Scopri</a><a href="#calendario">Calendario</a><a href="#spazio">Orari e sede</a><a href="#${S.me?'home':'accedi'}">Area Soci</a></div>`;
+ dialog.setAttribute('aria-labelledby','world-menu-title');
+ dialog.innerHTML=`<div class="world-menu-head"><h2 id="world-menu-title">Menu rapido</h2><form method="dialog"><button aria-label="Chiudi il menu rapido" class="secondary">×</button></form></div>${links}`;
+ const advice=main.querySelector('#mu-advice-template');
+ if(memberView&&advice)dialog.append(advice.content.cloneNode(true));
  dialog.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>dialog.close()));
  dialog.showModal();
 }
@@ -69,12 +76,13 @@ document.addEventListener('click',event=>{
   const destination=worldPlaces.find(p=>p[0]===enter.dataset.worldEnter);
   if(destination){
    document.getElementById('world-place-info')?.close();stopWorldTravel();
-   pref.set('world-place-'+(S.me?.id||'guest'),destination[0]);
+   const member=document.body.classList.contains('discovery')?null:S.me;
+   pref.set('world-place-'+(member?.id||'guest'),destination[0]);
    const map=document.querySelector('.world-map'),player=map?.querySelector('.world-player');
    if(player&&map.offsetParent!==null&&pref.get('world-walk','false')==='true'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     event.preventDefault();player.classList.add('is-walking');
     player.style.left=destination[4]+'%';player.style.top=(destination[5]+6)+'%';
-    const species=Object.hasOwn(animals,S.me?.avatarSpecies)?S.me.avatarSpecies:'mucca';let frame=0;
+    const species=Object.hasOwn(animals,member?.avatarSpecies)?member.avatarSpecies:'mucca';let frame=0;
     worldStepTimer=setInterval(()=>{player.src=`art/micro/${species}-passo-${1+(frame++%2)}.svg`;},150);
     worldTravelTimer=setTimeout(()=>{clearInterval(worldStepTimer);player.src=`art/micro/${species}.svg`;location.hash=enter.hash;},650);
    }
@@ -89,14 +97,15 @@ document.addEventListener('click',event=>{
 document.addEventListener('change',event=>{if(event.target.matches('[data-world-walk]'))pref.set('world-walk',String(event.target.checked));});
 window.addEventListener('hashchange',()=>{stopWorldTravel();document.getElementById('world-menu')?.close();document.getElementById('world-place-info')?.close();});
 
-function homeIntro(afterHero=''){
+function homeIntro(afterHero='',{member=false}={}){
  const artLabel='Cammarata e San Giovanni Gemini ai piedi di Monte Cammarata, in pixel art';
- return `<header class="hero home-hero ${S.me?'member-hero':''}"><div class="hero-copy"><span class="eyebrow">CAMMARATA + SAN GIOVANNI GEMINI</span><h1>CCA SIEMMU</h1>
+ const secondary=member?link('Vai alle missioni','missioni'):S.me?link('Vai all’Area Soci','home'):link('Accedi o chiedi un invito','accedi');
+ return `<header class="hero home-hero ${member?'member-hero':''}"><div class="hero-copy"><span class="eyebrow">CAMMARATA + SAN GIOVANNI GEMINI</span><h1>${member?'Area Soci':'CCA SIEMMU'}</h1>
  <p class="hero-motto">E boni siemmu</p><p class="hero-local">Uno spazio da vivere insieme: incontri, idee e piccoli gesti che fanno crescere la comunità.</p>
- <div class="row">${link('Apri il calendario','calendario')} ${link(S.me?'Vai alle missioni':'Accedi o chiedi un invito',S.me?'missioni':'accedi')}</div>
- ${S.me?'':'<p class="entry-hint">Il calendario si apre senza account.</p>'}</div>
+ <div class="row">${link('Apri il calendario','calendario')} ${secondary}</div>
+ ${member?'':'<p class="entry-hint">Il calendario si apre senza account.</p>'}</div>
  <div class="home-scenery"><img class="scenery-day" src="art/paesaggi/borgo-v2-giorno.webp" loading="lazy" decoding="async" alt="${artLabel}"><img class="scenery-night" src="art/paesaggi/borgo-v2-notte.webp" loading="lazy" decoding="async" alt="${artLabel} di notte"></div></header>
- ${afterHero}${!S.me?`<section class="space-signpost"><div><span class="eyebrow">LO SPAZIO GIOVANI</span><h2>Un posto da usare, uno spazio da fare insieme</h2>
+ ${afterHero}${!member?`<section class="space-signpost"><div><span class="eyebrow">LO SPAZIO GIOVANI</span><h2>Un posto da usare, uno spazio da fare insieme</h2>
  <p>Aula studio, laboratori tra pari e idee da portare in assemblea. Per chi ha dai 14 ai 30 anni a Cammarata e San Giovanni Gemini.</p></div>${link('Vieni per la prima volta?','spazio')}</section>`:''}`;
 }
 const wheelArt=`<div class="wheel-stage" aria-hidden="true"><svg class="wheel-disc" viewBox="0 0 64 64" shape-rendering="crispEdges">${window.CCAArt.interfaccia.ruota}</svg><span class="wheel-pointer"><img src="art/interfaccia/indicatore-ruota.svg" width="32" height="32" alt=""></span></div>`;
@@ -162,13 +171,14 @@ async function achievementBoard(){
  }catch{return '';}
 }
 async function home(){
- const [st,community,details,acts]=await Promise.all([getStatus(),api('/community').catch(()=>null),visitInfo(),api('/activities').catch(()=>({activities:[]}))]);
- return homeIntro(section('Quando siamo aperti',openingCard(st)))+worldMap()+monthlyGoal(community?.monthlyGoal)+await achievementBoard()+firstVisit(st,details,nextActivity(acts.activities))+
+ const [status,community,details,acts]=await Promise.all([getStatus(),api('/community').catch(()=>null),visitInfo(),api('/activities').catch(()=>({activities:[]}))]);
+ const st=status&&{...status,count:undefined};
+ return homeIntro(section('Quando siamo aperti',openingCard(st)))+worldMap(null)+monthlyGoal(community?.monthlyGoal)+await achievementBoard()+firstVisit(st,details,nextActivity(acts.activities))+
    section('Come funziona',grid([
    card('<h3>Vieni in sede</h3><p>Ingresso e uscita vengono registrati dai referenti: così sappiamo quante ore lo spazio resta vivo.</p>'),
    card('<h3>Partecipa</h3><p>Prenota le attività del calendario e dai una mano con le missioni: ogni impegno verificato vale XP e Tumazzi.</p>'),
    card('<h3>Cresci</h3><p>Sali di livello, guarda le tue presenze e contribuisci a far crescere lo spazio.</p>')
-  ]))+mu('home');
+  ]));
 }
 function homeShortcuts(){
  const personal=[
@@ -202,7 +212,7 @@ async function homeMember(){
   const waiting=pending.chores.filter(c=>c.memberId!==S.me.id).length;
   extra=`<section class="admin-compact"><h2>Da gestire (per i referenti)</h2><div class="admin-chips"><a href="#referenti/presenze">${pixelIcon(navIcons.comunita)}<strong>${inside.presenti.length}</strong><span>In sede →</span></a><a href="#referenti/missioni">${pixelIcon(navIcons.missioni)}<strong>${waiting}</strong><span>Da verificare →</span></a></div></section>`;
  }
- return homeIntro()+(S.autoOut?card('<h3>Uscita registrata in automatico</h3>'+autoOutForm(S.autoOut)):'')+(S.pushSilent?card('<h3>Le notifiche non ti arrivano?</h3><p>Abbiamo provato a mandartene alcune, ma il telefono non risulta averle mostrate. Controlla che non siano silenziate o in «Non disturbare», oppure riattivale.</p>'+link('Apri le impostazioni','#impostazioni')):'')+presenceCta(pres)+await pushNudge()+await aulaCard(false)+(window.CCAJoy?.homePanel()||'')+
+ return homeIntro('',{member:true})+(S.autoOut?card('<h3>Uscita registrata in automatico</h3>'+autoOutForm(S.autoOut)):'')+(S.pushSilent?card('<h3>Le notifiche non ti arrivano?</h3><p>Abbiamo provato a mandartene alcune, ma il telefono non risulta averle mostrate. Controlla che non siano silenziate o in «Non disturbare», oppure riattivale.</p>'+link('Apri le impostazioni','#impostazioni')):'')+presenceCta(pres)+await pushNudge()+await aulaCard(false)+(window.CCAJoy?.homePanel()||'')+
  `<div class="grid stats home-stats" aria-label="Personaggio, Tumazzi, orari e partecipazione settimanale">${card(profileChip()+`<a class="profile-wallet" href="#putia" aria-label="${tumazzi(S.totals.cheese)} · apri A Putìa">${pixelIcon(cheese)}<span>Tumazzi</span><strong>${S.totals.cheese}</strong></a>`,'profile-stat')}
  ${openingCard(st)}${streakPanel(streak)}</div>`+
  worldMap()+monthlyGoal(community?.monthlyGoal)+homeShortcuts()+extra+await dailyWheelPanel()+await achievementBoard()+

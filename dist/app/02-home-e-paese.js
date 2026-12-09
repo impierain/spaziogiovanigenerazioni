@@ -1,26 +1,26 @@
 /* CCA SIEMMU · 02-home-e-paese.js — parte 2 di 7. I file si caricano in ordine (index.html) e condividono le variabili globali. */
 /* ---- navigazione ---- */
 const navDefs={
- home:['Home','home'],calendario:['Calendario','calendario'],spazio:['Spazio','comunita'],comunita:['Comunità','comunita'],accedi:['Accedi','profilo'],
- missioni:['Missioni','missioni'],referenti:['Referenti','referenti'],profilo:['Profilo','profilo']
+ scopri:['Scopri','home'],calendario:['Calendario','calendario'],spazio:['Spazio','comunita'],
+ home:['Area Soci','profilo'],accedi:['Area Soci','profilo'],missioni:['Missioni','missioni'],comunita:['Comunità','comunita']
 };
 const primaryNav=document.querySelector('#nav');
-const navByRole={
- guest:['home','calendario','spazio','accedi'],
- member:['home','calendario','missioni','comunita','profilo'],
- organizer:['home','calendario','missioni','comunita','referenti','profilo']
+const navBySession={
+ guest:['scopri','calendario','spazio','accedi'],
+ member:['scopri','calendario','home','missioni','comunita']
 };
-const communityNavPages=new Set(['banca','assemblea','proposte','mercato']);
+const communityNavPages=new Set(['banca','assemblea','proposte','mercato','putia']);
+const memberNavPages=new Set(['profilo','presenze','trofei','referenti','impostazioni','notifiche','disponibilita']);
 if(typeof ResizeObserver==='function'){
  new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-nav-height',`${entry.target.offsetHeight}px`);
  }).observe(primaryNav);
 }
 function renderChrome(active){
- const role=!S.me?'guest':isOrganizer()?'organizer':'member';
- if(primaryNav.dataset.role!==role){
-  const ids=navByRole[role];
-  primaryNav.dataset.role=role;
+ const session=S.me?'member':'guest';
+ if(primaryNav.dataset.session!==session){
+  const ids=navBySession[session];
+  primaryNav.dataset.session=session;
   primaryNav.style.setProperty('--cols',ids.length);
   primaryNav.innerHTML=ids.map(id=>{
    const [label,icon]=navDefs[id];
@@ -31,16 +31,18 @@ function renderChrome(active){
   const id=item.hash.slice(1);
   if(active===id)item.setAttribute('aria-current','page');
   else if(id==='comunita'&&communityNavPages.has(active))item.setAttribute('aria-current','location');
+  else if(id==='home'&&memberNavPages.has(active))item.setAttribute('aria-current','location');
   else item.removeAttribute('aria-current');
  }
+ const showMemberControls=!!S.me&&active!=='scopri';
  const bell=document.querySelector('#notifications');
- bell.hidden=!S.me;
- if(S.me){bell.setAttribute('aria-label',S.unread?`Notifiche, ${S.unread} da leggere`:'Notifiche');bell.innerHTML=bellIcon()+(S.unread?`<span class="unread" aria-hidden="true">${S.unread}</span>`:'');}
+ bell.hidden=!showMemberControls;
+ if(showMemberControls){bell.setAttribute('aria-label',S.unread?`Notifiche, ${S.unread} da leggere`:'Notifiche');bell.innerHTML=bellIcon()+(S.unread?`<span class="unread" aria-hidden="true">${S.unread}</span>`:'');}
  const gear=document.querySelector('#settings-link');
- if(gear){gear.hidden=!S.me;if(!gear.innerHTML.includes('svg'))gear.innerHTML=gearIcon();if(active==='impostazioni')gear.setAttribute('aria-current','page');else gear.removeAttribute('aria-current');}
+ if(gear){gear.hidden=!showMemberControls;if(!gear.innerHTML.includes('svg'))gear.innerHTML=gearIcon();if(active==='impostazioni')gear.setAttribute('aria-current','page');else gear.removeAttribute('aria-current');}
  const wallet=document.querySelector('#wallet-link');
- wallet.hidden=!S.me;
- if(S.me){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
+ wallet.hidden=!showMemberControls;
+ if(showMemberControls){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
 }
 
 /* ---- orari, stato live, Mù, paese, albero, festa ---- */
@@ -135,30 +137,25 @@ const MU_TIPS={
  generic:['E boni siemmu!','Un passo alla volta si arriva lontano.','Cca si sta bene insieme.']
 };
 function mu(page,extra){
+ if(!S.me)return '';
  const [m,t]=muSays(page,extra);
- return `<button type="button" class="mu-launch" popovertarget="mu-popover" aria-label="Apri i consigli di Mù">${pixelIcon(cowSprite(m))}<span>Mù</span></button>
- <aside id="mu-popover" class="mu-popover" popover aria-label="I consigli di Mù">
-  <button type="button" class="secondary mu-close" popovertarget="mu-popover" popovertargetaction="hide" aria-label="Chiudi i consigli">×</button>
-  <div class="mu-advice" role="button" tabindex="0" aria-label="Mù: prossimo consiglio" data-tips="${esc(JSON.stringify([t,...(MU_TIPS[page]||[]),...MU_TIPS.generic]))}" data-i="0">
-   ${cowMascot(m,t)}<span class="muted">Tocca per un altro consiglio</span>
-  </div>
- </aside>`;
-}
-function advanceMu(el){
- const tips=JSON.parse(el.dataset.tips);
- const i=(Number(el.dataset.i)+1)%tips.length;
- el.querySelector('.mascot p').textContent=tips[i];
- el.dataset.i=i;
+ // Il consiglio si prepara qui con il contesto della pagina e si mostra solo nel menu.
+ return `<template id="mu-advice-template">
+  <details class="disclosure" data-mu-tips="${esc(JSON.stringify([t,...(MU_TIPS[page]||[]),...MU_TIPS.generic]))}" data-i="0">
+   <summary>Altro</summary>
+   <h3>I consigli di Mù</h3>
+   ${cowMascot(m,t)}
+   <button type="button" class="secondary" data-mu-next>Prossimo consiglio</button>
+  </details>
+ </template>`;
 }
 document.addEventListener('click',event=>{
- const popup=event.target.closest('#mu-popover');
- if(!popup||event.target.closest('button,a'))return;
- advanceMu(popup.querySelector('.mu-advice'));
-});
-document.addEventListener('keydown',event=>{
- if(!event.target.matches('.mu-advice')||!['Enter',' '].includes(event.key))return;
- event.preventDefault();
- advanceMu(event.target);
+ const panel=event.target.closest('button[data-mu-next]')?.closest('[data-mu-tips]');
+ if(!panel)return;
+ const tips=JSON.parse(panel.dataset.muTips);
+ const i=(Number(panel.dataset.i)+1)%tips.length;
+ panel.querySelector('.mascot p').textContent=tips[i];
+ panel.dataset.i=i;
 });
 
 function nextTip(el){

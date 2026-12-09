@@ -21,11 +21,30 @@ def contrast(foreground, background):
     return (lighter + .05) / (darker + .05)
 
 def check_chrome(page, who):
-    expected = ({
-        'socio': ['Home', 'Calendario', 'Missioni', 'Comunità', 'Profilo'],
-        'referente': ['Home', 'Calendario', 'Missioni', 'Comunità', 'Referenti', 'Profilo'],
-        None: ['Home', 'Calendario', 'Spazio', 'Accedi'],
-    })[who]
+    expected = ['Scopri', 'Calendario', 'Area Soci', 'Missioni', 'Comunità'] if who else ['Scopri', 'Calendario', 'Spazio', 'Area Soci']
+    nav = page.locator('#nav')
+    page.goto(f'{BASE}/')
+    page.get_by_role('heading', name='CCA SIEMMU', exact=True).wait_for()
+    assert nav.locator('[aria-current="page"]').inner_text() == 'Scopri'
+    assert page.locator('form[data-form="login"], [data-action="checkin"], #journey-bar, dialog[open]').count() == 0
+    member_controls = page.locator('#wallet-link, #notifications, #settings-link')
+    assert member_controls.filter(visible=True).count() == 0, (who, member_controls.evaluate_all(
+        'controls => controls.map(el => [el.id, el.hidden, getComputedStyle(el).display])'))
+    page.get_by_role('link', name='Vai al contenuto').press('Enter')
+    assert page.evaluate("document.activeElement.id") == 'main' and page.url == f'{BASE}/'
+    nav.get_by_role('link', name='Area Soci', exact=True).click()
+    if who:
+        page.get_by_role('heading', name='Area Soci', exact=True).wait_for()
+        page.locator('.world-menu-launch').click()
+        menu = page.get_by_role('dialog', name='Menu rapido')
+        assert menu.get_by_role('link', name='Profilo', exact=True).is_visible()
+        assert menu.get_by_role('link', name='Area referenti', exact=True).is_visible() == (who == 'referente')
+        page.keyboard.press('Escape')
+    else:
+        page.locator('form[data-form="login"]').wait_for()
+    page.locator('.top .brand').click()
+    page.get_by_role('heading', name='CCA SIEMMU', exact=True).wait_for()
+    assert nav.locator('[aria-current="page"]').inner_text() == 'Scopri'
     for scheme in ('light', 'dark'):
         page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
         for width in (320, 390, 1280):
@@ -34,10 +53,9 @@ def check_chrome(page, who):
             selector = 'main [data-action="checkin"]' if who else 'main .hero a.btn'
             primary = page.locator(selector).first
             primary.wait_for(timeout=15000)
-            nav = page.locator('#nav')
             links = nav.get_by_role('link')
             assert links.all_inner_texts() == expected, (who, scheme, width, links.all_inner_texts())
-            assert nav.locator('[aria-current="page"]').inner_text() == 'Home'
+            assert nav.locator('[aria-current="page"]').inner_text() == ('Area Soci' if who else 'Scopri')
             box = nav.bounding_box()
             if width < 1000:
                 assert abs(box['y'] + box['height'] - 844) <= 1, (who, scheme, width, box)
@@ -45,6 +63,7 @@ def check_chrome(page, who):
                 rect = item.bounding_box()
                 assert min(rect['width'], rect['height']) >= 44, (who, scheme, width, item.inner_text(), rect)
                 assert rect['x'] >= 0 and rect['x'] + rect['width'] <= width + 1
+                assert float(item.evaluate("(el) => parseFloat(getComputedStyle(el).fontSize)")) >= 16
                 foreground, background, icon, tile = item.evaluate("""el => {
                     const link = getComputedStyle(el);
                     return [link.color, el.hasAttribute('aria-current') ? link.backgroundColor
@@ -61,6 +80,7 @@ def check_chrome(page, who):
             outline = focused.evaluate('(el) => getComputedStyle(el).outlineColor')
             surface = nav.evaluate('(el) => getComputedStyle(el).backgroundColor')
             assert contrast(outline, surface) >= 3, (scheme, outline, surface)
+            assert primary.bounding_box()['height'] >= 48, (who, scheme, width, primary.bounding_box())
             for hovered in (False, True):
                 if hovered:
                     primary.hover()
@@ -123,6 +143,20 @@ try:
                 if 'Errore interno' in text or 'Qualcosa è andato storto' in text:
                     failures.append(f'{who or "ospite"} #{path}: messaggio di errore nella pagina')
                 for d in page.query_selector_all('dialog[open]'):
+                    page.keyboard.press('Escape')
+                assert page.locator('.mu-launch').count() == 0, f'{who or "ospite"} #{path}: Mù è ancora flottante'
+                if path == 'home':
+                    page.locator('.world-menu-launch').click()
+                    menu = page.locator('#world-menu[open]')
+                    altro = menu.get_by_text('Altro', exact=True)
+                    if who:
+                        altro.click()
+                        tip = menu.locator('.mascot p')
+                        first = tip.inner_text()
+                        menu.get_by_role('button', name='Prossimo consiglio').press('Enter')
+                        assert tip.inner_text() != first, 'Il prossimo consiglio deve essere raggiungibile da tastiera'
+                    else:
+                        assert altro.count() == 0, 'I consigli nel menu sono riservati all’area soci'
                     page.keyboard.press('Escape')
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
             ctx.close()

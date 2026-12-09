@@ -13,7 +13,7 @@ async function notifiche(){
  const pvCard=pv?section('Notifiche sul telefono',card(`<p><strong>${pv.members.length}</strong> su ${pv.totalMembers} soci hanno attivato le notifiche (${pv.members.filter(m=>m.verified).length} verificate).</p>${pv.members.length?`<ul>${pv.members.map(m=>`<li>${esc(m.name)} · ${m.silent?'⚠ le notifiche non risultano mostrate':m.verified?'✓ verificata':m.received?'notifica ricevuta, manca la conferma':'in attesa di conferma'}${m.devices>1?' · '+m.devices+' dispositivi':''}</li>`).join('')}</ul>`:''}${pl?pushLogHtml(pl):''}${btn('Prova invio a tutti','push-diagnostic','',{secondary:true})}`)):'';
  const html=title('Notifiche','Esiti delle operazioni e avvisi che ti riguardano.')+fbCard+pvCard+
   section('Bacheca',items.length?`<div class="notice-list">${items.map(n=>`<article class="card notice-item notice-${n.level} ${n.read?'':'notice-unread'}"><span class="notice-icon" aria-hidden="true">${levelIcon[n.level]||'ℹ'}</span><div><h3>${esc(missionWording(n.title))}${n.read?'':' '+badge('Nuova')}</h3>${n.body?`<p>${esc(missionWording(n.body))}</p>`:''}<p class="muted">${dateShort(n.createdAt)}</p></div></article>`).join('')}</div>`:card('<p>Nessuna notifica per ora. Qui compariranno gli esiti degli invii email e gli avvisi su prenotazioni e missioni.</p>'));
- if(d.unread){api('/notifications/read',{method:'POST',body:{all:true}}).then(r=>{S.unread=r.unread??0;renderChrome('');}).catch(()=>{});}
+ if(d.unread){api('/notifications/read',{method:'POST',body:{all:true}}).then(r=>{S.unread=r.unread??0;if(location.hash==='#notifiche')renderChrome('notifiche');}).catch(()=>{});}
  return html;
 }
 
@@ -137,26 +137,37 @@ setInterval(()=>{if(location.hash==='#tv'&&!document.hidden)render();},60000);
 /* ---- router ---- */
 const redirects={benvenuto:'accedi',formaggi:'putia',tumazzi:'putia',vasceddi:'missioni',paisi:'home',condividi:'profilo'};
 let renderId=0;
-const routeTrail=[location.hash||'#home'];
+const routeTrail=[location.hash||'#scopri'];
 let goingBack=false;
 async function render(focus=false){
  const id=++renderId;
  const [raw,detail,extra]=location.hash.slice(1).split('/');
- let page=raw||'home';
+ let page=raw&&raw!=='main'?raw:'scopri';
  if(redirects[page]){location.replace('#'+redirects[page]);return;}
  if(!S.loaded)await loadSession();
- else if(S.me){await refreshTotals();checkLevelUp();}
+ else if(S.me&&page!=='scopri')await refreshTotals();
+ if(id!==renderId)return;
+ if(page==='home'&&!S.me)page='scopri';
+ const discovery=page==='scopri';
+ if(S.me&&!discovery)checkLevelUp();
  document.body.classList.toggle('tv',page==='tv');
- const known=['comunita','assemblea','trofei','mercato','putia','banca','proposte','paese','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita'];
+ document.body.classList.toggle('discovery',discovery);
+ const known=['scopri','comunita','assemblea','trofei','mercato','putia','banca','proposte','paese','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita'];
  const active=known.includes(page)?page:'';
  renderChrome(active);
  await recordAppDay();
+ if(id!==renderId)return;
  if(page==='home'&&S.me&&!popupUsed)appPromptKindCache=await appPromptKind().catch(()=>'');
- if(!['tv','cartello'].includes(page)){await window.CCAJoy?.sync();renderChrome(active);}
+ if(!['scopri','tv','cartello'].includes(page)){
+  await window.CCAJoy?.sync();
+  if(id!==renderId)return;
+  renderChrome(active);
+ }
  main.setAttribute('aria-busy','true');
  let html;
  try{
-  if(page==='home')html=S.me?await homeMember():await home();
+  if(discovery)html=await home();
+  else if(page==='home')html=await homeMember();
   else if(page==='calendario')html=await calendario();
   else if(page==='impostazioni')html=await impostazioni();
   else if(page==='notifiche')html=await notifiche();
@@ -186,18 +197,22 @@ async function render(focus=false){
   else if(page==='referenti')html=await referenti(detail,extra);
   else html=title('Ti pirdisti?','Questa pagina non c’è.')+card(link('Torna alla Home','home'));
  }catch(e){
+  if(id!==renderId)return;
   if(e.status===401){S.me=null;renderChrome(active);html=needLogin();}
   else html=title('Ops','')+failCard(e);
  }
  if(id!==renderId)return;
- main.innerHTML=(!['home','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
+ main.innerHTML=(!['scopri','home','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
  updateDateIndicators();
- if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me?feedbackLink+' · ':''}${privacyLink}</footer>`);
- if(!['tv','cartello'].includes(page)&&!main.querySelector('#mu-popover'))main.insertAdjacentHTML('beforeend',mu(page));
+ if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me&&!discovery?feedbackLink+' · ':''}${privacyLink}</footer>`);
+ if(S.me&&!['scopri','tv','cartello'].includes(page)&&!main.querySelector('#mu-advice-template'))main.insertAdjacentHTML('beforeend',mu(page));
  main.removeAttribute('aria-busy');
- if(!['tv','cartello','ingresso','imposta-password'].includes(page))autoOutPrompt(page).catch(()=>{}).then(()=>appPrompt(page)).catch(()=>{}).then(feedbackPrompt);
+ if(!['scopri','tv','cartello','ingresso','imposta-password'].includes(page))autoOutPrompt(page).catch(()=>{}).then(()=>appPrompt(page)).catch(()=>{}).then(feedbackPrompt);
  if(page==='tv')fitTv();
- window.CCAJoy?.afterRender();
+ if(discovery){
+  document.querySelector('#journey-bar')?.remove();
+  document.body.classList.remove('has-journey');
+ }else window.CCAJoy?.afterRender();
  if(focus){
   const target=page==='profilo'&&detail==='diario'?'learning-journal':page==='banca'&&(detail==='offri'?'time-offer':detail==='scambi'?'time-exchanges':null);
   const node=target&&document.getElementById(target);

@@ -14,6 +14,8 @@
   --ds-on-action: #29251f;
   --ds-disabled: #e9dec2;
   --ds-target: 44px;
+  --ds-primary-height: 48px;
+  --ds-control-font: max(1rem, 16px);
   --bottom-nav-height: 68px;
   --cozy-muted: var(--ds-muted);
   --ui-focus: var(--ds-focus);
@@ -36,17 +38,17 @@
 body.cozy-theme:not(.tv) :is(button, a.btn):where(:not(
   .secondary, .quiet-actions .btn, .hero .btn + .btn, .tabs .btn,
   .header-controls .btn, #theme-toggle, .world-pin, .world-menu-launch,
-  .mu-launch, .banner-close, [aria-pressed], [data-action="mission-page"]
+  .banner-close, [aria-pressed], [data-action="mission-page"]
 )) {
   min-inline-size: var(--ds-target);
-  min-block-size: var(--ds-target);
+  min-block-size: var(--ds-primary-height);
   padding: .55rem .85rem;
   border: 2px solid var(--ds-border);
   border-radius: 6px;
   background: var(--ds-action);
   color: var(--ds-on-action);
   box-shadow: none;
-  font-size: 1rem;
+  font-size: var(--ds-control-font);
   font-weight: 750;
   line-height: 1.3;
   text-align: center;
@@ -71,8 +73,10 @@ body.cozy-theme:not(.tv) button:where(:not(.secondary)):disabled {
   opacity: 1;
 }
 
-body.cozy-theme:not(.tv) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+body.cozy-theme:not(.tv) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
   border-color: var(--ds-border);
+  min-block-size: var(--ds-target);
+  font-size: var(--ds-control-font);
 }
 
 body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):focus-visible {
@@ -98,7 +102,7 @@ body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):fo
   border-radius: 6px;
   background: transparent;
   color: var(--ds-text);
-  font-size: .75rem;
+  font-size: var(--ds-control-font);
   line-height: 1.2;
 }
 
@@ -146,9 +150,10 @@ body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):fo
   .cozy-theme #nav a {
     gap: 10px;
     padding-inline: 9px;
-    font-size: .9rem;
   }
 }
+
+.cozy-theme .header-controls [hidden] { display: none !important; }
 
 @media screen and (max-width: 999px) {
   html { scroll-padding-bottom: calc(var(--bottom-nav-height) + 72px); }
@@ -166,17 +171,20 @@ body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):fo
     --nav-float-gap: 16px;
   }
   body.cozy-theme.has-journey { --nav-float-gap: 57px; }
-  body.cozy-theme :is(.world-menu-launch, .mu-launch) {
+  body.cozy-theme .world-menu-launch {
     bottom: calc(var(--bottom-nav-height) + var(--nav-float-gap));
-  }
-  body.cozy-theme .mu-popover {
-    bottom: calc(var(--bottom-nav-height) + var(--nav-float-gap) + 62px);
   }
   body.cozy-theme:not(.tv) main {
     padding-bottom: calc(var(--bottom-nav-height) + var(--nav-float-gap) + 60px);
   }
 }
 
-@media screen and (max-width: 360px) {
-  .cozy-theme #nav[data-role="organizer"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media screen and (max-width: 539px) {
+  .cozy-theme #nav[data-session="member"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cozy-theme #nav[data-session="member"] a { grid-column: span 2; }
+  .cozy-theme #nav[data-session="member"] a:nth-child(n + 4) { grid-column: span 3; }
+}
+
+@media screen and (max-width: 429px) {
+  .cozy-theme #nav[data-session="guest"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

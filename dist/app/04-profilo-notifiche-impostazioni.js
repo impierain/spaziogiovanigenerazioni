@@ -16,37 +16,103 @@ async function impostaPassword(token){
 }
 
 /* ---- missioni ---- */
-let missionCatalog=[],missionJobs=[],missionPresence=null,missionLegacyPending=[];
+let missionCatalog=[];
 let missionCategory='recommended',missionPage=0,missionSearch='';
+const missionStates={
+ ready:'Da iniziare',running:'In corso',waiting:'In attesa di verifica',
+ completed:'Completata',rejected:'Non convalidata'
+};
+function missionTask({name,state,next='',details='',action=''}){
+ return `<li class="mission-task">
+  <div class="mission-task-head"><h3>${esc(name)}</h3><span class="mission-state is-${state}">${missionStates[state]}</span></div>
+  ${next?'<p>'+next+'</p>':''}${details}
+  ${action?`<div class="mission-task-actions">${action}</div>`:''}
+ </li>`;
+}
+const missionList=items=>`<ul class="mission-task-list" role="list">${items.join('')}</ul>`;
+const missionResultsText=count=>count===1?'1 missione trovata':`${count} missioni trovate`;
+const missionNote=note=>note?`<details class="disclosure"><summary>La tua nota</summary><p class="mission-task-note">${esc(note)}</p></details>`:'';
 function availableMissions(){
- const busy=new Set([...missionJobs.filter(j=>['in_progress','submitted'].includes(j.state)).map(j=>j.type_id),...missionLegacyPending]);
- let choices=missionCatalog.filter(t=>t.active&&!busy.has(t.id));
+ let choices=[...missionCatalog];
  if(missionCategory!=='recommended')choices=choices.filter(t=>t.path===missionCategory);
- if(missionSearch)choices=choices.filter(t=>t.name.toLocaleLowerCase('it').includes(missionSearch.toLocaleLowerCase('it')));
+ const query=missionSearch.trim().toLocaleLowerCase('it');
+ if(query)choices=choices.filter(t=>t.name.toLocaleLowerCase('it').includes(query));
  const interests=S.me.interests||[];
  choices.sort((a,b)=>Number(interests.includes(b.path))-Number(interests.includes(a.path))||a.name.localeCompare(b.name,'it'));
  const pages=Math.max(1,Math.ceil(choices.length/3));missionPage=Math.min(missionPage,pages-1);
- const cards=choices.slice(missionPage*3,missionPage*3+3).map(t=>`<article class="card mission-choice"><details><summary><h3>${esc(t.name)}</h3></summary><div class="mission-details">${art(pathInfo(t.path)[2])}<p>${esc(t.description||'Svolgi l’attività e chiedi la convalida in sede.')}</p><p class="muted">${esc(pathInfo(t.path)[1])} · ${t.xp} XP · ${tumazzi(t.cheese)}</p>${btn('Prendi in carico','assignment-take',t.id)}</div></details></article>`).join('');
- return (cards||'<div class="joy-empty"><h3>Proviamo un altro percorso?</h3><p>Cambia categoria o svuota la ricerca per trovare una missione adatta.</p>'+btn('Mostra tutte le missioni','joy-all-missions')+'</div>')+`<div class="mission-pager">${btn('←','mission-page','prev',{secondary:true,extra:missionPage===0?'disabled aria-label="Pagina precedente"':'aria-label="Pagina precedente"'})}<span>${missionPage+1}/${pages}</span>${btn('→','mission-page','next',{secondary:true,extra:missionPage>=pages-1?'disabled aria-label="Pagina successiva"':'aria-label="Pagina successiva"'})}</div>`;
+ const items=choices.slice(missionPage*3,missionPage*3+3).map(t=>missionTask({
+  name:t.name,state:'ready',next:esc(t.description||'Svolgi l’attività in sede e chiedi la verifica.'),
+  details:`<details class="disclosure"><summary>Percorso e ricompensa</summary>${art(pathInfo(t.path)[2])}
+   <p>${esc(pathInfo(t.path)[1])} · ${t.xp} XP · ${tumazzi(t.cheese)} dopo la verifica</p></details>`,
+  action:btn('Prendi in carico','assignment-take',t.id)
+ }));
+ const content=items.length?missionList(items):query||missionCategory!=='recommended'?
+  '<p>Nessun risultato con questi filtri.</p>'+btn('Azzera filtri','joy-all-missions','',{secondary:true}):
+  '<p>Non ci sono missioni disponibili al momento.</p>';
+ const pager=pages>1?`<div class="mission-list-pager" role="group" aria-label="Pagine del catalogo">
+  ${btn('Precedente','mission-page','prev',{secondary:true,extra:`aria-describedby="mission-page-number" ${missionPage===0?'disabled':''}`})}
+  <span id="mission-page-number">Pagina ${missionPage+1} di ${pages}</span>
+  ${btn('Successiva','mission-page','next',{secondary:true,extra:`aria-describedby="mission-page-number" ${missionPage>=pages-1?'disabled':''}`})}
+ </div>`:'';
+ return {html:content+pager,count:choices.length};
 }
 async function missioni(){
  if(!S.me)return needLogin();
- const [types,logs,jobs,pres]=await Promise.all([api('/chore-types'),api('/chores?limit=100&memberId='+encodeURIComponent(S.me.id)),api('/my/assignments'),api('/checkin')]);
- missionCatalog=types.types;missionJobs=jobs.assignments;missionPresence=pres;missionLegacyPending=logs.chores.filter(c=>c.status==='pending').map(c=>c.typeId);
- const progress=missionJobs.filter(j=>j.state==='in_progress'),submitted=missionJobs.filter(j=>j.state==='submitted');
- const linked=new Set(missionJobs.map(j=>j.log_id));
- const legacy=logs.chores.filter(c=>c.status==='pending'&&!linked.has(c.id));
- const doing=progress.map(j=>card(`<h3>${esc(j.name)}</h3><p class="muted">${j.xp} XP dopo convalida</p><details class="mission-note"><summary>Aggiungi una nota</summary><label>Nota per il referente<textarea id="assignment-note-${j.id}" maxlength="500"></textarea></label></details>${btn('✓ Missione completata','assignment-finish',j.id,{extra:pres.inside?'':'disabled aria-describedby="mission-checkin-note"'})}${!pres.inside?'<p class="muted">Se sei in sede, fai il check-in prima di completare.</p>'+btn('Fai il check-in','checkin'):''}${btn('Abbandona missione','assignment-abandon',j.id,{secondary:true})}`)).join('')||'<p class="muted">Prendi in carico una missione per iniziare.</p>';
- const waiting=[...submitted.map(j=>({name:j.name,note:j.note})),...legacy.map(j=>({name:j.choreName,note:j.note}))].map(j=>card(`${badge('✓ In attesa')}<h3>${esc(j.name)}</h3>${j.note?`<details><summary>La tua nota</summary><p>${esc(j.note)}</p></details>`:''}<p class="muted">Il referente verifica e assegna i premi.</p>`)).join('')||'<p class="muted">Nessuna richiesta in attesa.</p>';
- return title('Missioni','Scegli, svolgi in sede, chiedi la convalida.')+presenceCta(pres,true)+
- `<p class="muted" id="mission-checkin-note">Premi dopo verifica. Massimo ${tumazzi(WEEKLY_CHEESE)} a settimana dalle missioni ripetibili; gli XP restano permanenti. Dopo la convalida: 15% di probabilità di XP extra pari al premio base, fino a 50; il bonus non si somma a ruota o Fagotto.</p>
- <div class="mission-filters" aria-label="Categorie missioni">${[['recommended','Per te'],...PATHS.map(([id,name])=>[id,name.split(' ')[0]])].map(([id,name])=>`<button type="button" data-action="mission-category" data-id="${id}" aria-pressed="${missionCategory===id}">${name}</button>`).join('')}</div>
- <label class="mission-search">Cerca una missione<input type="search" id="mission-search" value="${esc(missionSearch)}" placeholder="Titolo…"></label>
- <div class="mission-board"><section class="mission-column"><h2>1 · Disponibili</h2><p class="muted">Tre alla volta, dai tuoi interessi.</p><div id="mission-available">${availableMissions()}</div></section>
- <section class="mission-column" id="mission-running" tabindex="-1"><h2>2 · Le tue, in corso</h2>${doing}</section>
- <section class="mission-column" id="mission-waiting" tabindex="-1"><h2>3 · Da convalidare</h2>${waiting}</section></div>`+
- `<details class="mission-history"><summary>Missioni già convalidate o respinte</summary>${logs.chores.filter(c=>c.status!=='pending').map(c=>`<p><strong>${esc(c.choreName)}</strong> · ${statusText[c.status]} · ${dateShort(c.requestedAt)} · ${c.xp} XP · ${tumazzi(c.cheese)}${c.note?`<br>${esc(c.note)}`:''}</p>`).join('')||'<p>Nessuna convalida ancora.</p>'}</details>`+
- await teamPanel()+mu('missioni',{pending:submitted.length+legacy.length});
+ const [types,logs,jobs,pres]=await Promise.all([api('/chore-types'),api('/chores?limit=100&memberId='+encodeURIComponent(S.me.id)),api('/my/assignments'),api('/checkin').catch(()=>null)]);
+ const progress=jobs.assignments.filter(j=>j.state==='in_progress'),submitted=jobs.assignments.filter(j=>j.state==='submitted');
+ const pendingLogs=logs.chores.filter(log=>log.status==='pending');
+ const linked=new Set(jobs.assignments.map(j=>j.log_id));
+ const legacy=pendingLogs.filter(log=>!linked.has(log.id));
+ const busy=new Set([...progress,...submitted].map(j=>j.type_id).concat(pendingLogs.map(log=>log.typeId)));
+ missionCatalog=types.types.filter(t=>t.active&&!busy.has(t.id));
+ const catalog=availableMissions();
+ const doing=progress.map(j=>missionTask({
+  name:j.name,state:'running',next:pres?.inside?'Quando hai finito, invia la missione al referente.':'Fai il check-in in sede prima di inviare la missione.',
+  details:`<details class="disclosure"><summary>Dettagli e nota per il referente</summary>
+   ${j.description?`<p class="mission-task-note">${esc(j.description)}</p>`:''}
+   <p>${j.xp} XP dopo la convalida.</p><label>Nota facoltativa<textarea id="assignment-note-${j.id}" maxlength="500"></textarea></label>
+   ${btn('Abbandona missione','assignment-abandon',j.id,{secondary:true})}</details>`,
+  action:pres?.inside?btn('Invia per la verifica','assignment-finish',j.id):''
+ }));
+ const waiting=[...submitted.map(j=>({name:j.name,note:j.note})),...legacy.map(j=>({name:j.choreName,note:j.note}))].map(j=>missionTask({
+  ...j,state:'waiting',next:'Il referente deve ancora verificare il lavoro.',
+  details:missionNote(j.note)
+ }));
+ const history=logs.chores.filter(log=>log.status!=='pending').map(log=>{
+  const completed=log.status==='verified';
+  return missionTask({
+   name:log.choreName,state:completed?'completed':'rejected',
+   next:completed?`${log.xp} XP e ${tumazzi(log.cheese)} assegnati.`:'Se vuoi riprovarci, chiedi al referente cosa è mancato.',
+   details:`<p class="muted">${log.decidedAt?'Valutata il '+dateShort(log.decidedAt):'Inviata il '+dateShort(log.requestedAt)}</p>${missionNote(log.note)}`
+  });
+ });
+ return title('Missioni','Scegli una missione, svolgila in sede e inviala al referente.')+
+ `<div class="mission-task-page">${presenceCta(pres,true)}
+  <section class="mission-group" aria-labelledby="mission-running">
+   <h2 id="mission-running" tabindex="-1">Missioni in corso</h2>
+   ${doing.length?missionList(doing):'<p>Non hai missioni in corso. Puoi sceglierne una dal catalogo.</p>'}
+  </section>
+  ${waiting.length?`<section class="mission-group" aria-labelledby="mission-waiting"><h2 id="mission-waiting" tabindex="-1">Richieste di verifica</h2>${missionList(waiting)}</section>`:''}
+  <section class="mission-group" aria-labelledby="mission-catalog">
+   <h2 id="mission-catalog" tabindex="-1">Catalogo delle missioni</h2>
+   <details class="disclosure" ${missionCategory!=='recommended'||missionSearch?'open':''}><summary>Filtra e cerca</summary>
+    <div class="mission-filter-fields">
+     <label>Percorso<select id="mission-category">${[['recommended','Per te · tutti i percorsi'],...PATHS].map(([id,name])=>`<option value="${id}" ${missionCategory===id?'selected':''}>${name}</option>`).join('')}</select></label>
+     <label>Cerca una missione<input type="search" id="mission-search" value="${esc(missionSearch)}"></label>
+    </div>
+   </details>
+   <p id="mission-results" class="muted" role="status">${missionResultsText(catalog.count)}</p>
+   <div id="mission-available">${catalog.html}</div>
+  </section>
+  <details class="disclosure mission-group"><summary>Storico delle missioni</summary>
+   ${history.length?missionList(history):'<p>Nessuna missione è ancora stata verificata.</p>'}
+  </details>
+  <details class="disclosure mission-group"><summary>Imprese di squadra</summary>${await teamPanel()}</details>
+  <details class="disclosure mission-group"><summary>Come funzionano XP e Tumazzi</summary>
+   <p>I premi arrivano dopo la verifica. Puoi ottenere fino a ${tumazzi(WEEKLY_CHEESE)} ogni settimana dalle missioni ripetibili. Gli XP restano nel profilo.</p>
+   <p>Alla convalida c’è il 15% di probabilità di ricevere altri XP, pari al premio base fino a un massimo di 50. Il bonus non si cumula con Ruota e Fagotto.</p>
+  </details>
+ </div>`+mu('missioni',{pending:waiting.length});
 }
 
 /* ---- presenze personali ---- */

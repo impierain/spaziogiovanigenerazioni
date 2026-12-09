@@ -202,7 +202,8 @@ async function paese(){
    const target=m.growthTarget??m.target;
    const unit=m.key==='apertura'?' ore':'';
    return card(`<span class="eyebrow">OBIETTIVO ${m.target}</span><strong class="metric">${m.value} / ${m.target}</strong><h3>${esc(m.label)}</h3><p>${esc(m.note)}</p><progress value="${Math.min(m.target,m.value)}" max="${m.target}" aria-label="${esc(m.label)}"></progress>${m.key==='apertura'?`<p>Aperture cumulative: <strong>${m.growthValue??0} / ${target} ore</strong></p>`:''}<p>Sblocchi a ${villageThresholds.map(t=>Math.ceil(target*t)+unit).join(' · ')}. Stadio permanente ${villageStage(m)}/3.</p>`);
-  }),'two'))+mu('paese',{reached:n,total:12});
+  }),'two'))+`<details class="disclosure village-map"><summary>Mappa interattiva del borgo</summary>${worldMap()}</details>`+
+  mu('paese',{reached:n,total:12});
 }
 
 const PATHS=[['studio','Studio e conoscenza','book'],['creativita','Creatività e cultura','camera'],['socialita','Socialità e comunità','heart'],['cittadinanza','Cittadinanza e partecipazione','star'],['solidarieta','Solidarietà e cura','plant']];

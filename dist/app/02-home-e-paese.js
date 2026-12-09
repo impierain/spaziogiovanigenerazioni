@@ -52,9 +52,9 @@ const dayNames=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const slotsText=d=>d.slots.length?d.slots.map(x=>`${x.from}–${x.to}`).join(' · '):'chiuso';
 const planList=plan=>`<ul class="opening-plan" aria-label="Orari dei prossimi giorni">${plan.slice(0,7).map((d,i)=>`<li class="${d.slots.length?'day-open':'day-closed'}"><strong>${i===0?'Oggi':i===1?'Domani':`${dayNames[d.weekday]} ${Number(d.date.slice(8))}`}</strong><span>${slotsText(d)}</span></li>`).join('')}</ul>`;
 const getCommunity=async()=>{try{return (await api('/community')).metrics;}catch{return null;}};
-function liveLine(st){
+function liveLine(st,{publicView=false}={}){
  if(!st)return '';
- const n=st.count,label=st.open?(n===undefined?'Aperto ora':`Aperto ora · ${n} ${n===1?'persona dentro':'persone dentro'}`):'Chiuso al momento';
+ const n=publicView?undefined:st.count,label=st.open?(n===undefined?'Aperto ora':`Aperto ora · ${n} ${n===1?'persona dentro':'persone dentro'}`):'Chiuso al momento';
  return `<span class="live ${st.open?'live-on':'live-off'}"><span class="live-dot" aria-hidden="true"></span>${label}</span>`;
 }
 const openingDetails=st=>`<p><strong>${esc(st?.days||'Da mercoledì a domenica · novembre 2026')} · ${esc(st?.hours||'16:00–20:00')}</strong></p>`;
@@ -90,9 +90,12 @@ function updateDateIndicators(){
 setInterval(async()=>{
  if(document.hidden)return;
  updateDateIndicators();
- if(!main.querySelector('#live'))return;
- const st=await getStatus(),again=main.querySelector('#live');
- if(st&&again&&again.innerHTML!==liveLine(st))again.innerHTML=liveLine(st);
+ const live=main.querySelector('#live');
+ if(!live)return;
+ const st=await getStatus();
+ if(!st||!live.isConnected)return;
+ const label=liveLine(st,{publicView:live.hasAttribute('data-public-status')});
+ if(live.innerHTML!==label)live.innerHTML=label;
 },30000);
 function streakMood(){
  const w=window.CCAJoy?.getState()?.weekly;

@@ -2,7 +2,8 @@
 Apre le pagine principali come socio e come referente e fallisce se compare un errore JavaScript
 o se manca il contenuto atteso. Uso: python3 tests/pagine.e2e.py (serve `pip install playwright` + `playwright install chromium`)."""
 import hashlib, os, re, secrets, signal, subprocess, sys, time, urllib.request
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.environ.get('E2E_STATE', '/tmp/cca-e2e-state')
@@ -50,7 +51,7 @@ def check_chrome(page, who):
         for width in (320, 390, 1280):
             page.set_viewport_size({'width': width, 'height': 844})
             page.goto(f'{BASE}/#home')
-            selector = 'main [data-action="checkin"]' if who else 'main .hero a.btn'
+            selector = 'main [data-action="checkin"]' if who else 'main .discover-venue a.btn'
             primary = page.locator(selector).first
             primary.wait_for(timeout=15000)
             links = nav.get_by_role('link')
@@ -93,6 +94,77 @@ def check_chrome(page, who):
         page.goto(f'{BASE}/#assemblea')
         page.get_by_role('heading', name='Assemblea e decisioni', exact=True).wait_for()
         assert page.locator('#nav [aria-current="location"]').inner_text() == 'Comunità'
+
+def check_discovery(page, member):
+    now = int(time.time())
+    def activity(id, name, offset, public=1, mode='open', available=5):
+        return {'id': id, 'name': name, 'starts_at': now + offset, 'public_event': public,
+                'access_mode': mode, 'available': available, 'capacity': 5,
+                'description': 'Indicazioni specifiche nella descrizione.', 'verification_rule': 'Presenza'}
+
+    events = [
+        activity('tardi', 'Quarto evento', 4 * 86400),
+        activity('passato', 'Evento concluso', -86400),
+        activity('interno', 'Incontro interno', 3600, public=0),
+        activity('pieno', 'Evento al completo', 3 * 86400, mode='booking', available=0),
+        activity('aperto', 'Evento ad accesso libero', 86400),
+        activity('prenota', 'Laboratorio su prenotazione', 2 * 86400, mode='booking', available=1),
+    ]
+    address = 'Corso Francesco Crispi 34, San Giovanni Gemini'
+    status = {'open': True, 'count': 8}
+    page.route('**/api/activities', lambda route: route.fulfill(json={'activities': events}))
+    page.route('**/api/status', lambda route: route.fulfill(json=status))
+    page.route('**/api/orari', lambda route: route.fulfill(json={'days': [{'weekday': 0, 'slots': [{'from': '16:00', 'to': '20:00'}]}]}))
+    page.route('**/api/space/visit', lambda route: route.fulfill(json={'visit': {'address': address}}))
+    page.set_viewport_size({'width': 320, 'height': 844})
+    page.clock.install()
+    page.goto(f'{BASE}/#scopri')
+    venue = page.get_by_role('region', name='Oggi in sede')
+    venue.wait_for()
+    assert 'Aperto ora' in venue.inner_text() and 'persone dentro' not in venue.inner_text()
+    assert '16:00–20:00' in venue.inner_text()
+    directions = venue.get_by_role('link', name='Indicazioni per la sede').get_attribute('href')
+    assert parse_qs(urlparse(directions).query)['destination'] == [address]
+    feed = page.get_by_role('region', name='Prossimi eventi pubblici')
+    assert feed.get_by_role('heading', level=3).all_inner_texts() == [
+        'Evento ad accesso libero', 'Laboratorio su prenotazione', 'Evento al completo'
+    ]
+    assert feed.locator('time[datetime]').count() == 3
+    assert feed.get_by_role('link', name='Indicazioni', exact=True).count() == 3
+    assert feed.get_by_role('link', name='Controlla la disponibilità').is_visible()
+    assert page.get_by_text('Altro su Cca Siemmu', exact=True).is_visible()
+    assert not page.get_by_role('heading', name='Esplora il paese').is_visible()
+    assert not page.locator('.world-menu-launch').is_visible()
+    assert page.locator('.discover-page').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    shots = os.environ.get('E2E_SCREENSHOTS')
+    if shots and not member:
+        page.screenshot(path=os.path.join(shots, 'scopri-eventi.png'), full_page=True)
+    status['open'] = False
+    page.clock.fast_forward(31_000)
+    venue.get_by_text('Chiuso al momento').wait_for()
+    status['open'] = True
+    page.clock.fast_forward(31_000)
+    venue.get_by_text('Aperto ora', exact=True).wait_for()
+    assert 'persone dentro' not in venue.inner_text()
+    venue.get_by_role('link', name='Come fare il check-in').click()
+    expect(page.locator('#checkin-istruzioni')).to_be_focused()
+    page.goto(f'{BASE}/#scopri')
+    if member:
+        feed.get_by_role('link', name='Vai alla prenotazione').click()
+        expect(page.locator('#attivita-prenota')).to_be_focused()
+        assert page.get_by_role('button', name='Prenota un posto').is_visible()
+    else:
+        contact = feed.get_by_role('link', name='Chiedi come partecipare')
+        assert contact.get_attribute('href').startswith('mailto:')
+        feed.get_by_role('link', name='Vedi l’appuntamento').click()
+        expect(page.locator('#attivita-aperto')).to_be_focused()
+    events[:] = []
+    page.goto(f'{BASE}/#scopri')
+    feed.get_by_text('Non ci sono ancora eventi pubblici in programma.', exact=False).wait_for()
+    page.unroute('**/api/activities')
+    page.route('**/api/activities', lambda route: route.fulfill(status=503, json={'error': 'Non disponibile'}))
+    page.reload()
+    feed.get_by_role('button', name='Riprova').wait_for()
 
 subprocess.run(['rm', '-rf', STATE])
 r = wrangler('d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', STATE)
@@ -145,23 +217,19 @@ try:
                 for d in page.query_selector_all('dialog[open]'):
                     page.keyboard.press('Escape')
                 assert page.locator('.mu-launch').count() == 0, f'{who or "ospite"} #{path}: Mù è ancora flottante'
-                if path == 'home':
+                if path == 'home' and who:
                     page.locator('.world-menu-launch').click()
                     menu = page.locator('#world-menu[open]')
-                    altro = menu.get_by_text('Altro', exact=True)
-                    if who:
-                        altro.click()
-                        tip = menu.locator('.mascot p')
-                        first = tip.inner_text()
-                        menu.get_by_role('button', name='Prossimo consiglio').press('Enter')
-                        assert tip.inner_text() != first, 'Il prossimo consiglio deve essere raggiungibile da tastiera'
-                    else:
-                        assert altro.count() == 0, 'I consigli nel menu sono riservati all’area soci'
+                    menu.get_by_text('Altro', exact=True).click()
+                    tip = menu.locator('.mascot p')
+                    first = tip.inner_text()
+                    menu.get_by_role('button', name='Prossimo consiglio').press('Enter')
+                    assert tip.inner_text() != first, 'Il prossimo consiglio deve essere raggiungibile da tastiera'
                     page.keyboard.press('Escape')
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
             ctx.close()
         for who in (None, 'socio', 'referente'):
-            ctx = browser.new_context()
+            ctx = browser.new_context(service_workers='block')
             if who:
                 ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens[who], 'domain': 'localhost', 'path': '/', 'secure': True}])
             # Parti con gli inviti facoltativi già rimandati. L'uscita automatica si prova a parte.
@@ -170,6 +238,8 @@ try:
                     new Intl.DateTimeFormat('sv-SE', {{timeZone:'Europe/Rome'}}).format(new Date()));""")
             ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
             check_chrome(ctx.new_page(), who)
+            if who in (None, 'socio'):
+                check_discovery(ctx.new_page(), who == 'socio')
             ctx.close()
         # Uscita registrata in automatico: pop-up all'apertura del sito, «Va bene così» lo chiude e non torna
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)

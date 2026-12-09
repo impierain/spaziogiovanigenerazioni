@@ -213,8 +213,13 @@ async function render(focus=false){
   document.querySelector('#journey-bar')?.remove();
   document.body.classList.remove('has-journey');
  }else window.CCAJoy?.afterRender();
- if(focus){
-  const target=page==='profilo'&&detail==='diario'?'learning-journal':page==='banca'&&(detail==='offri'?'time-offer':detail==='scambi'?'time-exchanges':null);
+ const directTarget=page==='calendario'&&detail||page==='spazio'&&detail==='accesso';
+ if(focus||directTarget){
+  let target=page==='profilo'&&detail==='diario'?'learning-journal':page==='banca'&&(detail==='offri'?'time-offer':detail==='scambi'?'time-exchanges':null);
+  if(page==='spazio'&&detail==='accesso')target='checkin-istruzioni';
+  if(page==='calendario'&&detail){
+   try{target=activityHeadingId(decodeURIComponent(detail));}catch{}
+  }
   const node=target&&document.getElementById(target);
   if(node){node.focus({preventScroll:true});node.scrollIntoView();}
   else{window.scrollTo(0,0);main.focus({preventScroll:true});}

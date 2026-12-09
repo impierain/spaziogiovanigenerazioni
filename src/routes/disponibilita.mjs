@@ -96,13 +96,16 @@ export function whoIs(summary, creatorEmail, members) {
  return {memberId: null, label: String(summary ?? '').replace(/disponibil\w*/gi, '').trim().slice(0, 40)};
 }
 
+// Una disponibilità è un evento verde oppure con «disponibile» o «aula studio» nel titolo: così nessuno deve cambiare abitudini.
+export const isAvailability = e => e.colorId === AVAILABILITY_COLOR || /disponibil|aula studio/i.test(e.summary ?? '');
+
 // Ogni 15 minuti: il Calendar entra nell'app, e ciò che è nato nell'app e non è ancora nel Calendar ci va.
 export async function syncCalendar(env, nowMs = Date.now(), fetcher = fetch) {
  if (!configured(env)) return {skipped: true};
  const now = Math.floor(nowMs / 1000);
  const from = romeDayStart(nowMs);
  const to = from + DAYS_AHEAD * 86400;
- const events = (await listEvents(env, from, to, fetcher)).filter(e => e.colorId === AVAILABILITY_COLOR);
+ const events = (await listEvents(env, from, to, fetcher)).filter(isAvailability);
  const {results: members} = await env.DB.prepare(`SELECT id, email, pseudonym, COALESCE(full_name, '') AS full_name FROM members WHERE status = 'approved'`).all();
  const {results: rows} = await env.DB.prepare('SELECT id, gcal_id, starts_at, ends_at FROM availability WHERE starts_at >= ? AND starts_at < ?').bind(from, to).all();
  const known = new Map(rows.filter(r => r.gcal_id).map(r => [r.gcal_id, r]));

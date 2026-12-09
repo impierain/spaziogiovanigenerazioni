@@ -94,7 +94,7 @@ const iso=h=>new Date(when.getTime()+h*3600000).toISOString();
 let events=[
  {id:'ev1',status:'confirmed',summary:'Giorgia disponibile',colorId:'10',creator:{email:'q@q.q'},start:{dateTime:iso(0)},end:{dateTime:iso(4)}},
  {id:'ev2',status:'confirmed',summary:'Assemblea dei giovani',start:{dateTime:iso(5)},end:{dateTime:iso(6)}},
- {id:'ev3',status:'confirmed',summary:'Ngele aula studio',colorId:'10',creator:{email:'zz@q.q'},start:{dateTime:iso(30)},end:{dateTime:iso(33)}}
+ {id:'ev3',status:'confirmed',summary:'Ngele aula studio',creator:{email:'zz@q.q'},start:{dateTime:iso(30)},end:{dateTime:iso(33)}}
 ];
 const written=[];
 const fake=async(url,init={})=>{

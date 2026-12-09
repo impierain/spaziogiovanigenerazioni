@@ -140,6 +140,7 @@ const routes = [
  ['GET', '/api/disponibilita', 'member', disponibilita.list],
  ['POST', '/api/disponibilita', 'member', disponibilita.create],
  ['DELETE', '/api/disponibilita/:id', 'member', disponibilita.remove],
+ ['POST', '/api/disponibilita/sincronizza', 'organizer', disponibilita.syncNow],
  ['GET', '/api/aula/preferenza', 'member', aula.get],
  ['PUT', '/api/aula/preferenza', 'member', aula.set],
  ['GET', '/api/sede/stato', 'member', sede.stato],

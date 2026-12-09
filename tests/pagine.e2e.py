@@ -62,6 +62,20 @@ try:
                     failures.append(f'{who or "ospite"} #{path}: messaggio di errore nella pagina')
                 for d in page.query_selector_all('dialog[open]'):
                     page.keyboard.press('Escape')
+                assert page.locator('.mu-launch').count() == 0, f'{who or "ospite"} #{path}: Mù è ancora flottante'
+                if path == 'home':
+                    page.locator('.world-menu-launch').click()
+                    menu = page.locator('#world-menu[open]')
+                    altro = menu.get_by_text('Altro', exact=True)
+                    if who:
+                        altro.click()
+                        tip = menu.locator('.mascot p')
+                        first = tip.inner_text()
+                        menu.get_by_role('button', name='Prossimo consiglio').press('Enter')
+                        assert tip.inner_text() != first, 'Il prossimo consiglio deve essere raggiungibile da tastiera'
+                    else:
+                        assert altro.count() == 0, 'I consigli nel menu sono riservati all’area soci'
+                    page.keyboard.press('Escape')
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
             ctx.close()
         # Uscita registrata in automatico: pop-up all'apertura del sito, «Va bene così» lo chiude e non torna

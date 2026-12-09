@@ -193,7 +193,7 @@ async function render(focus=false){
  main.innerHTML=(!['home','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
  updateDateIndicators();
  if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me?feedbackLink+' · ':''}${privacyLink}</footer>`);
- if(!['tv','cartello'].includes(page)&&!main.querySelector('#mu-popover'))main.insertAdjacentHTML('beforeend',mu(page));
+ if(S.me&&!['tv','cartello'].includes(page)&&!main.querySelector('#mu-advice-template'))main.insertAdjacentHTML('beforeend',mu(page));
  main.removeAttribute('aria-busy');
  if(!['tv','cartello','ingresso','imposta-password'].includes(page))autoOutPrompt(page).catch(()=>{}).then(()=>appPrompt(page)).catch(()=>{}).then(feedbackPrompt);
  if(page==='tv')fitTv();

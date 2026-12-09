@@ -112,30 +112,25 @@ const MU_TIPS={
  generic:['E boni siemmu!','Un passo alla volta si arriva lontano.','Cca si sta bene insieme.']
 };
 function mu(page,extra){
+ if(!S.me)return '';
  const [m,t]=muSays(page,extra);
- return `<button type="button" class="mu-launch" popovertarget="mu-popover" aria-label="Apri i consigli di Mù">${pixelIcon(cowSprite(m))}<span>Mù</span></button>
- <aside id="mu-popover" class="mu-popover" popover aria-label="I consigli di Mù">
-  <button type="button" class="secondary mu-close" popovertarget="mu-popover" popovertargetaction="hide" aria-label="Chiudi i consigli">×</button>
-  <div class="mu-advice" role="button" tabindex="0" aria-label="Mù: prossimo consiglio" data-tips="${esc(JSON.stringify([t,...(MU_TIPS[page]||[]),...MU_TIPS.generic]))}" data-i="0">
-   ${cowMascot(m,t)}<span class="muted">Tocca per un altro consiglio</span>
-  </div>
- </aside>`;
-}
-function advanceMu(el){
- const tips=JSON.parse(el.dataset.tips);
- const i=(Number(el.dataset.i)+1)%tips.length;
- el.querySelector('.mascot p').textContent=tips[i];
- el.dataset.i=i;
+ // Il consiglio si prepara qui con il contesto della pagina e si mostra solo nel menu.
+ return `<template id="mu-advice-template">
+  <details class="disclosure" data-mu-tips="${esc(JSON.stringify([t,...(MU_TIPS[page]||[]),...MU_TIPS.generic]))}" data-i="0">
+   <summary>Altro</summary>
+   <h3>I consigli di Mù</h3>
+   ${cowMascot(m,t)}
+   <button type="button" class="secondary" data-mu-next>Prossimo consiglio</button>
+  </details>
+ </template>`;
 }
 document.addEventListener('click',event=>{
- const popup=event.target.closest('#mu-popover');
- if(!popup||event.target.closest('button,a'))return;
- advanceMu(popup.querySelector('.mu-advice'));
-});
-document.addEventListener('keydown',event=>{
- if(!event.target.matches('.mu-advice')||!['Enter',' '].includes(event.key))return;
- event.preventDefault();
- advanceMu(event.target);
+ const panel=event.target.closest('button[data-mu-next]')?.closest('[data-mu-tips]');
+ if(!panel)return;
+ const tips=JSON.parse(panel.dataset.muTips);
+ const i=(Number(panel.dataset.i)+1)%tips.length;
+ panel.querySelector('.mascot p').textContent=tips[i];
+ panel.dataset.i=i;
 });
 
 function nextTip(el){

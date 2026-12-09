@@ -2,14 +2,37 @@
 /* ---- navigazione ---- */
 const navDefs={
  home:['Home','home'],calendario:['Calendario','calendario'],spazio:['Spazio','comunita'],comunita:['Comunità','comunita'],accedi:['Accedi','profilo'],
- missioni:['Missioni','missioni'],presenze:['Statistiche','comunita'],trofei:['Trofei','comunita'],putia:['Putìa','comunita'],banca:['Banca','comunita'],proposte:['Proposte','comunita'],referenti:['Referenti','referenti'],profilo:['Profilo','profilo']
+ missioni:['Missioni','missioni'],referenti:['Referenti','referenti'],profilo:['Profilo','profilo']
 };
+const primaryNav=document.querySelector('#nav');
+const navByRole={
+ guest:['home','calendario','spazio','accedi'],
+ member:['home','calendario','missioni','comunita','profilo'],
+ organizer:['home','calendario','missioni','comunita','referenti','profilo']
+};
+const communityNavPages=new Set(['banca','assemblea','proposte','mercato']);
+if(typeof ResizeObserver==='function'){
+ new ResizeObserver(([entry])=>{
+  document.documentElement.style.setProperty('--bottom-nav-height',`${entry.target.offsetHeight}px`);
+ }).observe(primaryNav);
+}
 function renderChrome(active){
- const ids=!S.me?['home','calendario','spazio','accedi']:isOrganizer()?['home','calendario','missioni','comunita','referenti','profilo']:['home','calendario','missioni','comunita','profilo'];
- const nav=document.querySelector('#nav');
- if(['banca','assemblea','proposte','mercato'].includes(active))active='comunita';
- nav.style.setProperty('--cols',ids.length);
- nav.innerHTML=ids.map(id=>`<a href="#${id}" ${active===id?'aria-current="page"':''}><span class="nav-icon-tile" aria-hidden="true">${pixelIcon(navIcons[navDefs[id][1]],'nav-icon')}</span>${navDefs[id][0]}</a>`).join('');
+ const role=!S.me?'guest':isOrganizer()?'organizer':'member';
+ if(primaryNav.dataset.role!==role){
+  const ids=navByRole[role];
+  primaryNav.dataset.role=role;
+  primaryNav.style.setProperty('--cols',ids.length);
+  primaryNav.innerHTML=ids.map(id=>{
+   const [label,icon]=navDefs[id];
+   return `<a href="#${id}"><span class="nav-icon-tile" aria-hidden="true">${pixelIcon(navIcons[icon],'nav-icon')}</span><span class="nav-label">${label}</span></a>`;
+  }).join('');
+ }
+ for(const item of primaryNav.children){
+  const id=item.hash.slice(1);
+  if(active===id)item.setAttribute('aria-current','page');
+  else if(id==='comunita'&&communityNavPages.has(active))item.setAttribute('aria-current','location');
+  else item.removeAttribute('aria-current');
+ }
  const bell=document.querySelector('#notifications');
  bell.hidden=!S.me;
  if(S.me){bell.setAttribute('aria-label',S.unread?`Notifiche, ${S.unread} da leggere`:'Notifiche');bell.innerHTML=bellIcon()+(S.unread?`<span class="unread" aria-hidden="true">${S.unread}</span>`:'');}

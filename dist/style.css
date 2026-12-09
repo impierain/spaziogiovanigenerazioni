@@ -563,7 +563,7 @@ html[data-theme="night"] #theme-toggle {background:#FFD400!important;color:#1111
 .member-hero .eyebrow {font-size:.6rem;}
 .presence-focus {display:grid;gap:12px;border:3px solid var(--ink);padding:20px;margin:16px 0 24px;background:var(--ui-surface);}
 .presence-focus h2 {font-size:1.35rem;}
-.presence-focus .presence-main, .presence-focus [data-action="checkin"] {width:100%;min-height:86px;border-radius:12px;background:#FFD400!important;color:#111111!important;border:3px solid #111111;font-size:clamp(1.25rem,3vw,1.8rem);box-shadow:0 5px 0 #111111;}
+.presence-focus .presence-main, .presence-focus [data-action="checkin"] {width:100%;}
 .presence-focus [data-action="checkout"] {justify-self:start;box-shadow:none;}
 .presence-focus p {font-size:.85rem;}
 .streak-compact h2,.admin-compact h2 {font-size:1.15rem;margin-bottom:10px;}
@@ -588,9 +588,6 @@ html[data-theme="night"] .streak-strip small {color:#CCC;}
 .mission-choice summary {padding:12px 0;cursor:pointer;}
 .mission-choice summary h3 {display:inline;}
 .mission-details {display:grid;gap:16px;padding-top:16px;}
-[data-action="assignment-take"] {min-height:64px;background:#333!important;color:#FFFFFF!important;border-radius:8px;font-size:1.1rem;}
-[data-action="assignment-finish"] {min-height:72px;background:#FFD400!important;color:#111111!important;border-radius:8px;font-size:1.1rem;}
-[data-action="assignment-finish"]:disabled {background:#DDD!important;color:#555!important;}
 [data-action="assignment-finish"].completion-tapped {background:#116329!important;color:#FFFFFF!important;}
 [data-action="assignment-abandon"] {background:#B30016!important;color:#FFFFFF!important;font-size:.9rem;box-shadow:none;}
 .mission-pager {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;}

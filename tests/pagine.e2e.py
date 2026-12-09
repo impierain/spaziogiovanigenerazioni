@@ -1,7 +1,7 @@
 """Prova delle pagine in un browser vero (Chromium, telefono simulato) contro `wrangler dev` in locale.
 Apre le pagine principali come socio e come referente e fallisce se compare un errore JavaScript
 o se manca il contenuto atteso. Uso: python3 tests/pagine.e2e.py (serve `pip install playwright` + `playwright install chromium`)."""
-import hashlib, os, secrets, signal, subprocess, sys, time, urllib.request
+import hashlib, os, re, secrets, signal, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -11,6 +11,68 @@ BASE = f'http://localhost:{PORT}'
 
 def wrangler(*args, **kw):
     return subprocess.run(['npx', 'wrangler', *args], cwd=ROOT, capture_output=True, text=True, **kw)
+
+def contrast(foreground, background):
+    def luminance(rgb):
+        red, green, blue = (int(value) / 255 for value in re.findall(r'\d+', rgb)[:3])
+        channels = (x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in (red, green, blue))
+        return sum(weight * channel for weight, channel in zip((.2126, .7152, .0722), channels))
+    darker, lighter = sorted((luminance(foreground), luminance(background)))
+    return (lighter + .05) / (darker + .05)
+
+def check_chrome(page, who):
+    expected = ({
+        'socio': ['Home', 'Calendario', 'Missioni', 'Comunità', 'Profilo'],
+        'referente': ['Home', 'Calendario', 'Missioni', 'Comunità', 'Referenti', 'Profilo'],
+        None: ['Home', 'Calendario', 'Spazio', 'Accedi'],
+    })[who]
+    for scheme in ('light', 'dark'):
+        page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
+        for width in (320, 390, 1280):
+            page.set_viewport_size({'width': width, 'height': 844})
+            page.goto(f'{BASE}/#home')
+            selector = 'main [data-action="checkin"]' if who else 'main .hero a.btn'
+            primary = page.locator(selector).first
+            primary.wait_for(timeout=15000)
+            nav = page.locator('#nav')
+            links = nav.get_by_role('link')
+            assert links.all_inner_texts() == expected, (who, scheme, width, links.all_inner_texts())
+            assert nav.locator('[aria-current="page"]').inner_text() == 'Home'
+            box = nav.bounding_box()
+            if width < 1000:
+                assert abs(box['y'] + box['height'] - 844) <= 1, (who, scheme, width, box)
+            for item in links.all():
+                rect = item.bounding_box()
+                assert min(rect['width'], rect['height']) >= 44, (who, scheme, width, item.inner_text(), rect)
+                assert rect['x'] >= 0 and rect['x'] + rect['width'] <= width + 1
+                foreground, background, icon, tile = item.evaluate("""el => {
+                    const link = getComputedStyle(el);
+                    return [link.color, el.hasAttribute('aria-current') ? link.backgroundColor
+                        : getComputedStyle(el.closest('nav')).backgroundColor,
+                        getComputedStyle(el.querySelector('[fill="#29251F"]')).fill,
+                        getComputedStyle(el.querySelector('.nav-icon-tile')).backgroundColor];
+                }""")
+                assert contrast(foreground, background) >= 4.5, (scheme, item.inner_text(), foreground, background)
+                assert contrast(icon, tile) >= 3, (scheme, item.inner_text(), icon, tile)
+            links.first.focus()
+            page.keyboard.press('Tab')
+            focused = links.nth(1)
+            assert focused.evaluate("(el) => el.matches(':focus-visible')")
+            outline = focused.evaluate('(el) => getComputedStyle(el).outlineColor')
+            surface = nav.evaluate('(el) => getComputedStyle(el).backgroundColor')
+            assert contrast(outline, surface) >= 3, (scheme, outline, surface)
+            for hovered in (False, True):
+                if hovered:
+                    primary.hover()
+                fg, bg, radius = primary.evaluate("""el => {
+                    const style = getComputedStyle(el);
+                    return [style.color, style.backgroundColor, style.borderRadius];
+                }""")
+                assert contrast(fg, bg) >= 4.5 and radius == '6px', (scheme, hovered, fg, bg, radius)
+    if who:
+        page.goto(f'{BASE}/#assemblea')
+        page.get_by_role('heading', name='Assemblea e decisioni', exact=True).wait_for()
+        assert page.locator('#nav [aria-current="location"]').inner_text() == 'Comunità'
 
 subprocess.run(['rm', '-rf', STATE])
 r = wrangler('d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', STATE)
@@ -63,6 +125,17 @@ try:
                 for d in page.query_selector_all('dialog[open]'):
                     page.keyboard.press('Escape')
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
+            ctx.close()
+        for who in (None, 'socio', 'referente'):
+            ctx = browser.new_context()
+            if who:
+                ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens[who], 'domain': 'localhost', 'path': '/', 'secure': True}])
+            # Parti con gli inviti facoltativi già rimandati. L'uscita automatica si prova a parte.
+            ctx.add_init_script(f"""localStorage.setItem('cca-autoout-later', Date.now());
+                localStorage.setItem('cca-greeting-dismiss-{who}',
+                    new Intl.DateTimeFormat('sv-SE', {{timeZone:'Europe/Rome'}}).format(new Date()));""")
+            ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
+            check_chrome(ctx.new_page(), who)
             ctx.close()
         # Uscita registrata in automatico: pop-up all'apertura del sito, «Va bene così» lo chiude e non torna
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)

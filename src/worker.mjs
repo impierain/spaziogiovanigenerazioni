@@ -22,6 +22,7 @@ import * as feedback from './routes/feedback.mjs';
 import * as joy from './routes/joy.mjs';
 import * as push from './routes/push.mjs';
 import * as aula from './routes/aula.mjs';
+import * as disponibilita from './routes/disponibilita.mjs';
 import * as sede from './routes/sede.mjs';
 import * as errori from './routes/errori.mjs';
 import * as privacy from './routes/privacy.mjs';
@@ -135,6 +136,10 @@ const routes = [
  ['POST', '/api/proposals/:id/schedule', 'organizer', proposte.schedule],
  ['POST', '/api/proposals/:id/decline', 'organizer', proposte.decline],
 
+ ['GET', '/api/orari', 'public', disponibilita.publicHours],
+ ['GET', '/api/disponibilita', 'member', disponibilita.list],
+ ['POST', '/api/disponibilita', 'member', disponibilita.create],
+ ['DELETE', '/api/disponibilita/:id', 'member', disponibilita.remove],
  ['GET', '/api/aula/preferenza', 'member', aula.get],
  ['PUT', '/api/aula/preferenza', 'member', aula.set],
  ['GET', '/api/sede/stato', 'member', sede.stato],

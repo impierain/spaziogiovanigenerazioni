@@ -1,6 +1,7 @@
 import {json, readJson} from '../lib/http.mjs';
 import {sendPush} from '../lib/webpush.mjs';
 import {romeWeekday, romeWall, romeDay} from '../lib/time.mjs';
+import {todaysWindow} from './disponibilita.mjs';
 
 const ASK_AGAIN_AFTER = 30 * 86400; // a chi non l'ha attivato la domanda si ripropone una volta al mese
 const OPEN_FROM = 15 * 60 + 30;     // tolleranza di mezz'ora prima delle 16:00
@@ -34,9 +35,14 @@ async function sendToSubscribers(env, db, excludeIds) {
 export async function announceStudyRoom(env, db, memberId, at) {
  try {
   const ms = at * 1000;
-  if (romeWeekday(ms) > 4) return 0;
-  const minutes = minutesOfDay(ms);
-  if (minutes < OPEN_FROM || minutes >= OPEN_UNTIL) return 0;
+  const win = await todaysWindow(db, ms);
+  if (win) {
+   if (at < win.from - 30 * 60 || at >= win.to) return 0;
+  } else {
+   if (romeWeekday(ms) > 4) return 0;
+   const minutes = minutesOfDay(ms);
+   if (minutes < OPEN_FROM || minutes >= OPEN_UNTIL) return 0;
+  }
   if (!await claimDay(db, ms, memberId)) return 0;
   return await sendToSubscribers(env, db, [memberId]);
  } catch {
@@ -47,10 +53,15 @@ export async function announceStudyRoom(env, db, memberId, at) {
 // Cron ogni 15 minuti: se alle 16 qualcuno era già dentro da prima (e nessuno ha fatto scattare l'avviso), lo manda ora.
 export async function announceIfAlreadyOpen(env, nowMs = Date.now()) {
  try {
-  if (romeWeekday(nowMs) > 4) return 0;
-  const minutes = minutesOfDay(nowMs);
-  if (minutes < OPENING_TIME || minutes >= OPEN_UNTIL) return 0;
   const now = Math.floor(nowMs / 1000);
+  const win = await todaysWindow(env.DB, nowMs);
+  if (win) {
+   if (now < win.from || now >= win.to) return 0;
+  } else {
+   if (romeWeekday(nowMs) > 4) return 0;
+   const minutes = minutesOfDay(nowMs);
+   if (minutes < OPENING_TIME || minutes >= OPEN_UNTIL) return 0;
+  }
   const {results} = await env.DB.prepare(`SELECT m.id FROM members m
    JOIN accessi a ON a.id = (SELECT id FROM accessi WHERE member_id = m.id ORDER BY at DESC, id DESC LIMIT 1)
    WHERE a.direction = 'IN' AND a.at > ? AND m.status = 'approved' ORDER BY a.at`).bind(now - 16 * 3600).all();

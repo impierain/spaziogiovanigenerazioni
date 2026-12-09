@@ -55,6 +55,17 @@ async function correggiUscita(){
  return title('Uscita registrata in automatico','')+card(pending?autoOutForm(pending):'<p>Non c’è nessuna uscita da controllare. Grazie!</p>'+link('Vai alla home','#home'));
 }
 // Pagina aperta dalla notifica «Sei ancora in sede?" (e su iPhone, dove i pulsanti della notifica non ci sono).
+async function disponibilitaPage(){
+ if(!S.me)return needLogin();
+ const {slots}=await api('/disponibilita');
+ const tomorrow=new Date(Date.now()+86400000);const ymd=`${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`;
+ const byDay={};for(const x of slots){const k=fmt(x.startsAt,{weekday:'long',day:'numeric',month:'long'});(byDay[k]??=[]).push(x);}
+ const list=Object.keys(byDay).length?Object.entries(byDay).map(([day,items])=>card(`<h3>${esc(day)}</h3>`+items.map(x=>`<p><strong>${fmt(x.startsAt,{hour:'2-digit',minute:'2-digit'})}–${fmt(x.endsAt,{hour:'2-digit',minute:'2-digit'})}</strong> · ${esc(x.name)}${x.mine?` ${btn('Togli','disp-remove',x.id,{secondary:true})}`:''}</p>`).join(''))).join(''):'<p class="muted">Nessuna disponibilità nei prossimi giorni: la sede risulta chiusa.</p>';
+ return title('Chi apre la sede','Segna quando puoi aprire: gli orari compaiono nell’app e nella vetrina pubblica, e ricevi un promemoria un’ora prima.')+
+  section('Segna la tua disponibilità',form('disp-add',field('date','Giorno','date',`required min="${ymd.slice(0,8)}01" value="${ymd}"`)+field('from','Dalle','time','required value="16:00"')+field('to','Alle','time','required value="20:00"'),'Aggiungi'))+
+  section('Prossime aperture',`<div class="grid">${list}</div>`)+
+  card('<p class="muted">Puoi segnare le disponibilità anche direttamente nel Google Calendar condiviso, usando il colore verde: l’app le legge da sola entro 15 minuti.</p>');
+}
 async function ancoraInSede(){
  if(!S.me)return needLogin();
  const d=await api('/sede/stato');
@@ -135,7 +146,7 @@ async function render(focus=false){
  if(!S.loaded)await loadSession();
  else if(S.me){await refreshTotals();checkLevelUp();}
  document.body.classList.toggle('tv',page==='tv');
- const known=['comunita','assemblea','trofei','mercato','putia','banca','proposte','paese','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita'];
+ const known=['comunita','assemblea','trofei','mercato','putia','banca','proposte','paese','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita'];
  const active=known.includes(page)?page:'';
  renderChrome(active);
  await recordAppDay();
@@ -162,6 +173,7 @@ async function render(focus=false){
   else if(page==='notifiche-ok')html=await notificheOk(detail);
   else if(page==='tv')html=await tvPage();
   else if(page==='ancora-in-sede')html=await ancoraInSede();
+  else if(page==='disponibilita')html=await disponibilitaPage();
   else if(page==='correggi-uscita')html=await correggiUscita();
   else if(page==='ingresso')html=await ingressoPage(detail);
   else if(page==='cartello')html=await cartello(detail);

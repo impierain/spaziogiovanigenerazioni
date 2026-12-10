@@ -75,7 +75,20 @@ function taskFeedback(title,message,offer=false){
  dialog.addEventListener('close',()=>{const next=dialog.dataset.focusTarget&&document.getElementById(dialog.dataset.focusTarget);dialog.remove();if(next){next.focus({preventScroll:true});next.scrollIntoView({block:'start'});}else main.focus({preventScroll:true});},{once:true});
  dialog.querySelector('a')?.addEventListener('click',()=>dialog.close());document.body.append(dialog);dialog.showModal();playSound('open');return dialog;
 }
-function refreshMissionChoices(){const el=document.querySelector('#mission-available');if(el)el.innerHTML=availableMissions();main.querySelectorAll('[data-action="mission-category"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===missionCategory)));}
+function focusMissionPart(id){
+ const heading=document.getElementById(id);
+ if(!heading)return;
+ heading.focus({preventScroll:true});
+ heading.scrollIntoView({block:'start'});
+}
+function refreshMissionChoices(){
+ const el=main.querySelector('#mission-available');
+ if(!el)return;
+ const {html,count}=availableMissions();
+ el.innerHTML=html;
+ main.querySelector('#mission-results').textContent=missionResultsText(count);
+ return el;
+}
 main.addEventListener('input',event=>{
  if(event.target.id==='mission-search'){missionSearch=event.target.value;missionPage=0;refreshMissionChoices();}
  if(event.target.id!=='member-search')return;
@@ -92,7 +105,14 @@ main.addEventListener('input',event=>{
  status.textContent=shown===0?'Nessun socio trovato.':shown===1?'1 socio trovato.':`${shown} soci trovati.`;
 });
 const actions={
- 'joy-all-missions'(){missionSearch='';missionCategory='recommended';missionPage=0;const input=document.querySelector('#mission-search');if(input)input.value='';refreshMissionChoices();},
+ 'joy-all-missions'(){
+  missionSearch='';missionCategory='recommended';missionPage=0;
+  const search=main.querySelector('#mission-search');
+  search.value='';
+  main.querySelector('#mission-category').value=missionCategory;
+  refreshMissionChoices();
+  search.focus();
+ },
  async 'joy-greeting'(){await run(()=>api('/my/joy/greeting',{method:'POST',body:{}}),'Un saluto dalla piazza: +1 Tumazzu.');},
  async 'joy-bundle'(_id,el){await window.CCAJoy?.openBundle(el);},
  async 'joy-equip'(id){await run(()=>api('/my/joy/decoration',{method:'PUT',body:{decoration:id}}),'Cornice salvata nel tuo account.');},
@@ -117,18 +137,32 @@ const actions={
  async 'sede-uscito'(id){await run(()=>api('/sede/risposta',{method:'POST',body:{id:Number(id),answer:'uscito'}}),'Uscita registrata. A presto!',{rerender:true});},
  async 'aula-no'(){await run(()=>api('/aula/preferenza',{method:'PUT',body:{enabled:false}}),'Va bene: l’avviso è disattivato.',{rerender:true});},
  async 'push-toggle'(){let msg='';if(await run(async()=>{msg=await togglePush();},null))say(msg);},
- 'mission-category'(id){missionCategory=id;missionPage=0;refreshMissionChoices();},
- 'mission-page'(id){missionPage=Math.max(0,missionPage+(id==='next'?1:-1));refreshMissionChoices();},
- async 'assignment-take'(id){const ok=await run(()=>api('/my/assignments',{method:'POST',body:{typeId:id}}),'Missione presa in carico.');if(ok){const next=document.getElementById('mission-running');next?.focus({preventScroll:true});next?.scrollIntoView({block:'start'});}},
- async 'assignment-abandon'(id){await run(()=>api('/my/assignments/'+encodeURIComponent(id)+'/abandon',{method:'POST',body:{}}),'Missione abbandonata. Nessuna penalità.');},
+ 'mission-page'(id){
+  missionPage=Math.max(0,missionPage+(id==='next'?1:-1));
+  const panel=refreshMissionChoices();
+  const controls=[...panel.querySelectorAll('[data-action="mission-page"]:not(:disabled)')];
+  (controls.find(control=>control.dataset.id===id)||controls[0])?.focus();
+ },
+ async 'assignment-take'(id){
+  const ok=await run(()=>api('/my/assignments',{method:'POST',body:{typeId:id}}),'Missione presa in carico.');
+  if(ok)focusMissionPart('mission-running');
+ },
+ async 'assignment-abandon'(id){
+  const ok=await run(()=>api('/my/assignments/'+encodeURIComponent(id)+'/abandon',{method:'POST',body:{}}),'Missione abbandonata. Nessuna penalità.');
+  if(ok)focusMissionPart('mission-running');
+ },
  async 'assignment-finish'(id,el){
-  const original=el.innerHTML;el.innerHTML='✓ Invio in corso…';el.classList.add('completion-tapped');
-  const popup=taskFeedback('Hai finito!', 'Invio la richiesta al referente…');
+  const original=el.textContent;el.textContent='Invio in corso…';
+  const popup=taskFeedback('Invio in corso', 'Sto inviando la richiesta al referente.');
   let failure='';
   const ok=await run(async()=>{try{await api('/my/assignments/'+encodeURIComponent(id)+'/finish',{method:'POST',body:{note:document.querySelector('#assignment-note-'+id)?.value||''}});}catch(e){failure=e.status===0?'Non ho ricevuto conferma dal server. Aggiorna la pagina prima di riprovare.':e.message;throw e;}},null,{rerender:false});
   popup.querySelector('h2').textContent=ok?'✓ Richiesta inviata':'Controlla la richiesta';
   popup.querySelector('.mascot p').textContent=ok?'Richiesta salvata. Ora il referente verifica il lavoro. XP e Tumazzi arrivano dopo la convalida.':failure||'Non ho ricevuto conferma. Aggiorna la pagina prima di riprovare.';
-  if(ok){playSound('success');window.CCAJoy?.stamp('IN VERIFICA',false);await render();popup.dataset.focusTarget='mission-waiting';}else{el.innerHTML=original;el.classList.remove('completion-tapped');}
+  if(ok){
+   playSound('success');window.CCAJoy?.stamp('IN VERIFICA',false);await render();
+   if(popup.open)popup.dataset.focusTarget='mission-waiting';
+   else focusMissionPart('mission-waiting');
+  }else el.textContent=original;
  },
  async 'spin-wheel'(){
   main.querySelector('.wheel-stage')?.classList.add('wheel-spinning');
@@ -156,7 +190,16 @@ const actions={
  trophy(id){const t=(S.trophies||[]).find(x=>x.id===id);if(t)openTrophy(t);},
  theme(){setThemeMode(night?'day':'night');render();},
  tvzoom(id){const z=tvZoom(tvZoom(pref.get('tvzoom',1))+(id==='up'?.05:-.05));pref.set('tvzoom',z.toFixed(2));const el=document.querySelector('.tv-screen');if(el)el.style.setProperty('--tvz',z);},
- async checkin(){const ok=await run(()=>api('/checkin',{method:'POST',body:{direction:'IN'}}),'Check-in registrato.');if(ok){taskFeedback('✓ Sei in sede!', 'Ti va di dare una mano? Scegli una missione: i premi arrivano dopo la verifica.',true);window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);}},
+ async checkin(){
+  const ok=await run(()=>api('/checkin',{method:'POST',body:{direction:'IN'}}),'Check-in registrato.');
+  if(!ok)return;
+  if(main.querySelector('.mission-task-page')){
+   const running=main.querySelector('[aria-labelledby="mission-running"] .mission-task');
+   const popup=taskFeedback('✓ Sei in sede!',running?'Quando hai finito, invia la missione al referente.':'Puoi scegliere una missione dal catalogo.');
+   popup.dataset.focusTarget=running?'mission-running':'mission-catalog';
+  }else taskFeedback('✓ Sei in sede!', 'Ti va di dare una mano? Scegli una missione: i premi arrivano dopo la verifica.',true);
+  window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);
+ },
  print:()=>window.print(),
  async copy(id){try{await navigator.clipboard.writeText(id);say('Link copiato.');}catch{window.prompt('Copia il link:',id);}},
  async checkout(){await run(()=>api('/checkout',{method:'POST',body:{}}),'Uscita registrata. A presto!');},
@@ -390,6 +433,9 @@ document.addEventListener('click',event=>{
  playSound(opensDetails?'open':'click');
 },true);
 main.addEventListener('change',event=>{
+ if(event.target.id==='mission-category'){
+  missionCategory=event.target.value;missionPage=0;refreshMissionChoices();
+ }
  if(event.target.matches('form[data-form="avatar"] input[name="color"]')){
   const form=event.target.form;
   form.querySelectorAll('input[name="species"]').forEach(input=>{

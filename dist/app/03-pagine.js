@@ -18,7 +18,13 @@ function firstVisit(st,details,upcoming){
 
 const venueDirections=address=>`https://www.google.com/maps/dir/?${new URLSearchParams({api:'1',destination:address})}`;
 const activityHeadingId=id=>`attivita-${id}`;
-function discoveryVenue(status,address){
+function discoveryPresence(pres){
+ const id='id="discover-presence-action"';
+ if(!S.me)return '<a class="btn" id="discover-presence-action" href="#accedi/scopri">Accedi per registrare ingresso o uscita</a>';
+ if(typeof pres?.inside!=='boolean')return '<p>La tua presenza non è disponibile al momento.</p>'+btn('Riprova','reload','',{extra:id});
+ return pres.inside?btn('Registra uscita','checkout','',{extra:id}):btn('Registra ingresso','checkin','',{extra:id});
+}
+function discoveryVenue(status,address,pres){
  const hours=todayHours(status?.plan);
  const directions=esc(venueDirections(address));
  return `<section class="discover-venue" aria-labelledby="discover-today">
@@ -32,8 +38,8 @@ function discoveryVenue(status,address){
    <h3 id="discover-week-title">Orari dei prossimi 7 giorni</h3>
    <div data-opening-plan>${nextHours(status?.plan)}</div>
   </section>
-  <p>Se sei socio, registra la tua presenza in sede con il QR all’ingresso o con il tag NFC.</p>
-  <div class="discover-actions"><a class="btn" href="${directions}">Indicazioni per la sede</a><a href="#spazio/accesso">Come fare il check-in</a></div>
+  <p>Registra l’ingresso quando arrivi in sede e l’uscita quando vai via. Puoi usare anche il QR o il tag NFC all’ingresso.</p>
+  <div class="discover-actions"><a href="${directions}">Indicazioni per la sede</a>${discoveryPresence(pres)}</div>
  </section>`;
 }
 
@@ -130,8 +136,8 @@ function presenceCta(pres,mission=false){
  return `<section class="presence-focus"><h2>Sei in sede?</h2>${btn('Registra il tuo ingresso','checkin')}<p class="muted">Solo quando sei fisicamente in sede.</p></section>`;
 }
 async function home(){
- const [status,community,details,acts]=await Promise.all([
-  getStatus(),api('/community').catch(()=>null),visitInfo(),api('/activities').catch(()=>null)
+ const [status,community,details,acts,pres]=await Promise.all([
+  getStatus(),api('/community').catch(()=>null),visitInfo(),api('/activities').catch(()=>null),S.me?api('/checkin').catch(()=>null):null
  ]);
  const address=details?.address?.trim()||venueAddress;
  const about=section('Come funziona',grid([
@@ -139,7 +145,7 @@ async function home(){
    card('<h3>Partecipa</h3><p>Prenota le attività del calendario e dai una mano con le missioni: ogni impegno verificato vale XP e Tumazzi.</p>'),
    card('<h3>Cresci</h3><p>Sali di livello, guarda le tue presenze e contribuisci a far crescere lo spazio.</p>')
   ]));
- return `<div class="discover-page">${homeIntro()}${discoveryVenue(status,address)}${discoveryFeed(acts?.activities,address)}
+ return `<div class="discover-page">${homeIntro()}${discoveryVenue(status,address,pres)}${discoveryFeed(acts?.activities,address)}
   <details class="disclosure discover-more"><summary>Altro su Cca Siemmu</summary>
    <p>Aula studio, laboratori tra pari e idee da portare in assemblea, per chi ha dai 14 ai 30 anni.</p>
    <p><a href="#spazio">Prima visita, accessibilità e contatti</a></p>

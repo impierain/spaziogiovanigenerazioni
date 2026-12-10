@@ -4,7 +4,7 @@ o se manca il contenuto atteso. Uso: python3 tests/pagine.e2e.py (serve `pip ins
 import hashlib, os, re, secrets, signal, subprocess, sys, time, urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as BrowserTimeout, expect, sync_playwright
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
@@ -330,12 +330,15 @@ try:
             page.on('pageerror', lambda e, errors=errors: errors.append(str(e)))
             for path, expected in pages.items():
                 page.goto(f'{BASE}/#{path}')
-                page.wait_for_function("document.querySelector('main')?.getAttribute('aria-busy')!=='true'", timeout=15000)
-                page.wait_for_timeout(400)
+                try:
+                    page.wait_for_function("""expected => {
+                        const main = document.querySelector('main');
+                        return main?.getAttribute('aria-busy') !== 'true' && main?.innerText.toLowerCase().includes(expected);
+                    }""", arg=expected.lower(), timeout=15000)
+                except BrowserTimeout:
+                    failures.append(f'{who or "ospite"} #{path}: manca «{expected}»')
                 if shots: page.screenshot(path=f"{shots}/{who or 'ospite'}-{path.replace('/', '-')}.png", full_page=True)
                 text = page.inner_text('main')
-                if expected.lower() not in text.lower():
-                    failures.append(f'{who or "ospite"} #{path}: manca «{expected}»')
                 if 'Errore interno' in text or 'Qualcosa è andato storto' in text:
                     failures.append(f'{who or "ospite"} #{path}: messaggio di errore nella pagina')
                 for d in page.query_selector_all('dialog[open]'):

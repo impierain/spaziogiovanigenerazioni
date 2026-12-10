@@ -302,7 +302,6 @@ const submits={
   let result;const ok=await run(async()=>{result=await api('/team-quests/'+encodeURIComponent(id)+'/complete',{method:'POST',body:{verified:f.elements.verified.checked}});},'Impresa completata: bonus e trofei assegnati alla squadra.');
   if(ok&&result.party){window.CCAJoy?.stamp('FESTA DI PAESE');say('Festa di Paese! 5 Tumazzi extra a ogni componente della squadra.');}
  },
- async 'achievement-sharing'(f){await run(()=>api('/my/achievement-sharing',{method:'PUT',body:{enabled:f.elements.enabled.checked}}),'Scelta bacheca salvata.');},
  async visit(_f,v){
   await run(()=>api('/space/visit',{method:'PUT',body:{address:v('address'),access:v('access'),accessibility:v('accessibility')}}),'Informazioni della sede aggiornate.');
  },

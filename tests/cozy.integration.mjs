@@ -102,7 +102,7 @@ assert.ok(grown.includes('quarter-layer-day')&&grown.includes('quarter-layer-nig
 assert.equal(grown.includes('<image'),false);assert.equal(grown.includes('sicani.svg'),false);
 assert.ok((empty.match(/display:none/g)||[]).length>(grown.match(/display:none/g)||[]).length);
 const mapContext={S:{me:null},animals:{mucca:{}},pref:{get:(key,fallback)=>fallback},section:(title,body)=>body};
-const mapCode=source.slice(source.indexOf('const worldPlaces='),source.indexOf('function openWorldMenu()'));
+const mapCode=source.slice(source.indexOf('const worldPlaces='),source.indexOf('let worldTravelTimer,worldStepTimer;'));
 const mapUI=runInNewContext(mapCode+';({worldMap,worldPlaces,worldPlaceInfo})',mapContext);
 const markup=mapUI.worldMap();
 assert.equal((markup.match(/class="world-pin"/g)||[]).length,9);

@@ -129,7 +129,6 @@
 
 .discover-more { border-block-start: 1px solid var(--ds-border); padding-block-start: 8px; }
 .discover-more > :not(summary) { margin-block-start: 12px; }
-.cozy-theme.discovery .world-menu-launch { display: none; }
 
 @media (max-width: 999px) {
   html:has(body.discovery) { scroll-padding-bottom: calc(var(--bottom-nav-height) + 12px); }

@@ -50,8 +50,6 @@ const routes = [
  ['POST','/api/team-quests/:id/cancel','organizer',adventures.cancel],
  ['POST','/api/my/app-visit','member',engagement.visit],
  ['GET','/api/my/streaks','member',engagement.streaks],
- ['PUT','/api/my/achievement-sharing','member',engagement.share],
- ['GET','/api/achievement-board','public',engagement.board],
  ['POST', '/api/auth/login', 'public', auth.login],
  ['POST', '/api/auth/logout', 'public', auth.logout],
  ['GET', '/api/auth/me', 'public', auth.me],

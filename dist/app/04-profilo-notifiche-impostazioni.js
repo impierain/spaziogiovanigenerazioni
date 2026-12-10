@@ -112,7 +112,7 @@ async function missioni(){
    <p>I premi arrivano dopo la verifica. Puoi ottenere fino a ${tumazzi(WEEKLY_CHEESE)} ogni settimana dalle missioni ripetibili. Gli XP restano nel profilo.</p>
    <p>Alla convalida c’è il 15% di probabilità di ricevere altri XP, pari al premio base fino a un massimo di 50. Il bonus non si cumula con Ruota e Fagotto.</p>
   </details>
- </div>`+mu('missioni',{pending:waiting.length});
+ </div>`;
 }
 
 /* ---- presenze personali ---- */
@@ -300,8 +300,7 @@ async function profilo(){
  streakPanel(streak)+section('Le mie missioni',card('<div class="support-links">'+link('Apri le mie missioni','missioni')+link('I miei trofei','trofei')+'</div>'))+section('Diario di apprendimento Youthpass',journal,'','learning-journal')+
  skillPath(prog.counts,types.types.filter(t=>t.active))+
  section('I miei interessi',form('interests',interestsForm,'Salva interessi'))+
- (window.CCAJoy?.decorations()||'')+
- mu('profilo',{streak});
+ (window.CCAJoy?.decorations()||'');
 }
 
 /* ---- impostazioni (account, notifiche, app, privacy, sede) ---- */
@@ -318,7 +317,6 @@ async function sedeCards(){
 }
 async function impostazioni(){
  if(!S.me)return needLogin();
- const streak=await getStreaks();
  const {avatarSpecies:species,avatarColor:color}=S.me;
  const picker=`<fieldset><legend>Avatar</legend><div class="animal-picker">${Object.entries(animals).map(([id,a])=>`<label><input type="radio" name="species" value="${id}" ${id===species?'checked':''}>${avatar(id,color)}<span>${a.name}</span></label>`).join('')}</div></fieldset><fieldset><legend>Colore</legend><div class="swatches">${Object.entries(avatarColors).map(([id,[name,hex]])=>`<label><input type="radio" name="color" value="${id}" ${id===color?'checked':''}><span class="swatch" style="background:${hex}"></span><span class="swatch-name">${name}</span></label>`).join('')}</div></fieldset>`;
  const install=isStandalone()?card('<h3>App installata ✓</h3><p class="muted">Stai usando CCA SIEMMU come app.</p>')
@@ -331,8 +329,7 @@ async function impostazioni(){
  ],'two'))+
  section('Notifiche',await pushCard()+await aulaCard(true))+
  section('App e aspetto',install+card(`<fieldset class="theme-choice"><legend>Tema</legend>${[['auto','Come il telefono'],['day','Chiaro'],['night','Scuro']].map(([v,l])=>`<label><input type="radio" name="theme-mode" value="${v}" ${themeMode()===v?'checked':''}> ${l}</label>`).join('')}</fieldset><p class="muted">«Come il telefono» passa da solo allo scuro quando lo fa il telefono. Il pulsante con la luna in alto resta una scorciatoia.</p>`)+card(`<details class="disclosure"><summary>Cambia avatar e colore</summary>${form('avatar',picker,'Salva avatar',{cls:'plain'})}</details>`)+
-  card(`<label class="sound-setting"><input type="checkbox" id="sound-toggle" ${pref.get('sound','off')==='on'?'checked':''}> Suoni 8-bit</label><p class="muted">Suoni brevi per pulsanti, finestre e azioni completate. La scelta vale su questo browser.</p>${window.CCAJoy?.settings()||''}`)+
-  card(form('achievement-sharing',`<h3>Bacheca pubblica</h3><label><input type="checkbox" name="enabled" ${streak?.sharing?'checked':''}> Voglio mostrare il mio pseudonimo e i prossimi trofei nella bacheca visibile a tutti.</label><p class="muted">Scelta facoltativa. Nessuna email, nome completo, orario o presenza pubblicati.</p>`,'Salva scelta bacheca',{cls:'plain'})))+
+  card(`<label class="sound-setting"><input type="checkbox" id="sound-toggle" ${pref.get('sound','off')==='on'?'checked':''}> Suoni 8-bit</label><p class="muted">Suoni brevi per pulsanti, finestre e azioni completate. La scelta vale su questo browser.</p>${window.CCAJoy?.settings()||''}`))+
  section('Privacy',grid([
   card(`<h3>I miei dati</h3><p>Scarica in un file tutto quello che il sito conserva su di te: profilo, presenze, missioni, premi, notifiche e diario.</p><p><a class="btn" href="/api/me/export" download>Scarica i miei dati</a></p><p class="muted">${link('Leggi l’informativa privacy','privacy')}</p>`),
   form('delete-account',`<h3>Elimina il mio account</h3><p>Cancelliamo nome, email, telefono, password, notifiche, diario, proposte e suggerimenti. Presenze, missioni e premi restano solo come numeri, senza il tuo nome, per le statistiche della sede.</p><p class="muted">Non si può annullare. Per rientrare servirà un nuovo invito.</p>`+field('confirm','Scrivi ELIMINA per confermare','text','required autocomplete="off" pattern="[Ee][Ll][Ii][Mm][Ii][Nn][Aa]"'),'Elimina il mio account')

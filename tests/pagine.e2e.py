@@ -36,11 +36,10 @@ def check_chrome(page, who):
     nav.get_by_role('link', name='Area Soci', exact=True).click()
     if who:
         page.get_by_role('heading', name='Area Soci', exact=True).wait_for()
-        page.locator('.world-menu-launch').click()
-        menu = page.get_by_role('dialog', name='Menu rapido')
-        assert menu.get_by_role('link', name='Profilo', exact=True).is_visible()
-        assert menu.get_by_role('link', name='Area referenti', exact=True).is_visible() == (who == 'referente')
-        page.keyboard.press('Escape')
+        shortcuts = page.get_by_role('navigation', name='Accessi rapidi')
+        shortcuts.get_by_text('Comunità, percorso e informazioni', exact=True).click()
+        expect(shortcuts.get_by_role('link', name='Profilo e avatar')).to_be_visible()
+        assert shortcuts.get_by_role('link', name='Area referenti', exact=True).is_visible() == (who == 'referente')
     else:
         page.locator('form[data-form="login"]').wait_for()
     page.locator('.top .brand').click()
@@ -51,7 +50,7 @@ def check_chrome(page, who):
         for width in (320, 390, 1280):
             page.set_viewport_size({'width': width, 'height': 844})
             page.goto(f'{BASE}/#home')
-            selector = 'main [data-action="checkin"]' if who else 'main .discover-venue a.btn'
+            selector = 'main .member-opening a.btn' if who else 'main .discover-venue a.btn'
             primary = page.locator(selector).first
             primary.wait_for(timeout=15000)
             links = nav.get_by_role('link')
@@ -134,7 +133,7 @@ def check_discovery(page, member):
     assert feed.get_by_role('link', name='Controlla la disponibilità').is_visible()
     assert page.get_by_text('Altro su Cca Siemmu', exact=True).is_visible()
     assert page.locator('main .world-map').count() == 0
-    assert not page.locator('.world-menu-launch').is_visible()
+    expect(page.get_by_role('button', name='Menu rapido', exact=True)).to_have_count(0)
     assert page.locator('.discover-page').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
     shots = os.environ.get('E2E_SCREENSHOTS')
     if shots and not member:
@@ -258,6 +257,9 @@ try:
     shots = os.environ.get('E2E_SCREENSHOTS')
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        public = p.request.new_context()
+        assert public.get(f'{BASE}/api/achievement-board').status == 404
+        public.dispose()
         for who, pages in (('socio', member_pages), ('referente', organizer_pages), (None, {'home': 'CCA SIEMMU', 'calendario': 'Serata giochi', 'paese': 'U paisi crisci'})):
             ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
             if who:
@@ -277,7 +279,9 @@ try:
                     failures.append(f'{who or "ospite"} #{path}: messaggio di errore nella pagina')
                 for d in page.query_selector_all('dialog[open]'):
                     page.keyboard.press('Escape')
-                assert page.locator('.mu-launch').count() == 0, f'{who or "ospite"} #{path}: Mù è ancora flottante'
+                assert page.locator('.mu-launch, .world-menu-launch, #world-menu, [data-world-menu]').count() == 0
+                assert page.get_by_role('button', name='Menu rapido', exact=True).count() == 0
+                assert not re.search('bacheca dei traguardi|bacheca pubblica', text, re.I)
                 if path == 'home':
                     assert page.locator('main .world-map').count() == 0
                 if path == 'paese':
@@ -286,15 +290,6 @@ try:
                     expect(page.locator('main .world-mobile-route')).to_be_visible()
                     page.set_viewport_size({'width': 1280, 'height': 844})
                     expect(page.locator('main .world-map')).to_be_visible()
-                if path == 'home' and who:
-                    page.locator('.world-menu-launch').click()
-                    menu = page.locator('#world-menu[open]')
-                    menu.get_by_text('Altro', exact=True).click()
-                    tip = menu.locator('.mascot p')
-                    first = tip.inner_text()
-                    menu.get_by_role('button', name='Prossimo consiglio').press('Enter')
-                    assert tip.inner_text() != first, 'Il prossimo consiglio deve essere raggiungibile da tastiera'
-                    page.keyboard.press('Escape')
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
             ctx.close()
         for who in (None, 'socio', 'referente'):
@@ -334,13 +329,29 @@ try:
         organizer.dispose()
         ctx.close()
         # Gli orari inseriti da un altro fuso restano in ora italiana nella vetrina pubblica.
-        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, timezone_id='America/Santo_Domingo')
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, timezone_id='America/Santo_Domingo',
+                                  service_workers='block')
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        ctx.add_init_script("""localStorage.setItem('cca-greeting-dismiss-socio',
+            new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Rome'}).format(new Date()));""")
         page = ctx.new_page()
-        page.goto(f'{BASE}/#disponibilita')
+        page.goto(f'{BASE}/#home')
+        schedule = page.get_by_role('region', name='Orari della sede')
+        expect(schedule).to_be_visible()
+        assert schedule.evaluate("el => el.previousElementSibling.querySelector('h1').textContent") == 'Area Soci'
+        expect(schedule.get_by_role('status')).to_be_visible()
+        availability = schedule.get_by_role('link', name='Segna la tua disponibilità')
+        expect(availability).to_be_in_viewport()
+        availability.press('Enter')
         page.locator('form[data-form="disp-add"]').get_by_role('button', name='Aggiungi').click()
         expect(page.get_by_text('16:00–20:00', exact=True)).to_be_visible()
         assert 'Socio Prova' in page.inner_text('main')
+        page.locator('#nav').get_by_role('link', name='Area Soci', exact=True).click()
+        schedule.get_by_text('Orari dei prossimi giorni', exact=True).click()
+        expect(schedule.locator('.opening-plan')).to_contain_text('16:00–20:00')
+        page.route('**/api/orari', lambda route: route.fulfill(status=503, json={'error': 'Non disponibile'}))
+        page.reload()
+        expect(schedule.get_by_text('Orari di oggi non disponibili', exact=True)).to_be_visible()
         ctx.close()
 
         ctx = browser.new_context(viewport={'width': 390, 'height': 844})

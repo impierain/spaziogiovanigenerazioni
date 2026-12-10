@@ -205,7 +205,6 @@ async function render(focus=false){
  main.innerHTML=(!['scopri','home','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
  updateDateIndicators();
  if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me&&!discovery?feedbackLink+' · ':''}${privacyLink}</footer>`);
- if(S.me&&!['scopri','tv','cartello'].includes(page)&&!main.querySelector('#mu-advice-template'))main.insertAdjacentHTML('beforeend',mu(page));
  main.removeAttribute('aria-busy');
  if(!['scopri','tv','cartello','ingresso','imposta-password'].includes(page))autoOutPrompt(page).catch(()=>{}).then(()=>appPrompt(page)).catch(()=>{}).then(feedbackPrompt);
  if(page==='tv')fitTv();

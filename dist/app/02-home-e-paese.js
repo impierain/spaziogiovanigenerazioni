@@ -45,42 +45,42 @@ function renderChrome(active){
  if(showMemberControls){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
 }
 
-/* ---- orari, stato live, Mù, paese, albero, festa ---- */
-const clockIcon=()=>pixelIcon(shapes.clock);
-const getStatus=async()=>{try{const st=await api('/status');try{st.plan=(await api('/orari')).days;}catch{}return st;}catch{return null;}};
-const dayNames=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-const slotsText=d=>d.slots.length?d.slots.map(x=>`${x.from}–${x.to}`).join(' · '):'chiuso';
-const planList=plan=>`<ul class="opening-plan" aria-label="Orari dei prossimi giorni">${plan.slice(0,7).map((d,i)=>`<li class="${d.slots.length?'day-open':'day-closed'}"><strong>${i===0?'Oggi':i===1?'Domani':`${dayNames[d.weekday]} ${Number(d.date.slice(8))}`}</strong><span>${slotsText(d)}</span></li>`).join('')}</ul>`;
-const getCommunity=async()=>{try{return (await api('/community')).metrics;}catch{return null;}};
+/* ---- orari, stato live, albero, festa ---- */
+async function getStatus(){
+ const [status,hours]=await Promise.all([api('/status').catch(()=>null),api('/orari').catch(()=>null)]);
+ return status||hours?{...status,plan:hours?.days}:null;
+}
+const slotsText=d=>d.slots.length?d.slots.map(x=>`${x.from}–${x.to}`).join(' · '):'Chiuso';
 function liveLine(st,{publicView=false}={}){
- if(!st)return '';
+ if(typeof st?.open!=='boolean')return '';
  const n=publicView?undefined:st.count,label=st.open?(n===undefined?'Aperto ora':`Aperto ora · ${n} ${n===1?'persona dentro':'persone dentro'}`):'Chiuso al momento';
  return `<span class="live ${st.open?'live-on':'live-off'}"><span class="live-dot" aria-hidden="true"></span>${label}</span>`;
 }
-const openingDetails=st=>`<p><strong>${esc(st?.days||'Da mercoledì a domenica · novembre 2026')} · ${esc(st?.hours||'16:00–20:00')}</strong></p>`;
-const weekDays=[['Mon','LU','Lunedì'],['Tue','MA','Martedì'],['Wed','ME','Mercoledì'],['Thu','GI','Giovedì'],['Fri','VE','Venerdì'],['Sat','SA','Sabato'],['Sun','DO','Domenica']];
-const openDays=[['Wed','ME','Mercoledì'],['Thu','GI','Giovedì'],['Fri','VE','Venerdì'],['Sat','SA','Sabato'],['Sun','DO','Domenica']];
-const openingCard=st=>{
- const plan=st?.plan,today=plan?.[0],hasPlan=Array.isArray(plan);
- const metric=hasPlan?(today.slots.length?slotsText(today):'Chiuso oggi'):esc(st?.hours||'16:00–20:00');
- const label=hasPlan?'Orari reali, secondo chi può aprire':esc(st?.days||'Da mercoledì a domenica · novembre 2026');
- return card(`<span class="eyebrow">ORARI DELLA SEDE</span><div class="stat-figure opening-time" data-opening-time ${hasPlan?`data-today="${esc(today.slots.map(x=>`${x.from}-${x.to}`).join(';'))}"`:''}>${clockIcon()}<div><strong class="metric">${metric}</strong><span class="stat-label">${label}</span></div><small class="opening-now" hidden>In orario di apertura</small></div>
- ${hasPlan?planList(plan):`<div class="week" aria-label="Giorni di apertura">${weekDays.map(([key,short,name])=>`<span class="${openDays.some(([day])=>day===key)?'day-open':'day-closed'}" data-opening-day="${key}" aria-label="${name}${openDays.some(([day])=>day===key)?'':', chiuso'}">${short}</span>`).join('')}</div>`}
- ${S.me?`<p class="muted">${link('Segna la tua disponibilità ad aprire','disponibilita')}</p>`:''}
- <div id="live" role="status" aria-live="polite">${liveLine(st)}</div>`,'opening');
-};
+function todayHours(plan){
+ const today=plan?.[0];
+ if(!today)return 'Orari di oggi non disponibili';
+ return today.slots.length?slotsText(today):'Nessuna apertura in programma';
+}
+const openingDetails=st=>`<p>Oggi <strong>${esc(todayHours(st?.plan))}</strong></p>`;
+const shortOpeningDate=new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+function nextHours(plan){
+ const days=plan?.slice(1,8);
+ if(!days?.length)return '<p>Gli orari dei prossimi giorni non sono disponibili.</p>';
+ return `<ul class="opening-plan" role="list" aria-label="Orari dei prossimi 7 giorni">${days.map((day,index)=>{
+  const date=shortOpeningDate.format(new Date(day.date+'T12:00:00Z'));
+  return `<li class="${day.slots.length?'day-open':'day-closed'}"><strong>${index===0?'Domani · ':''}<time datetime="${esc(day.date)}">${esc(date)}</time></strong><span>${esc(slotsText(day))}</span></li>`;
+ }).join('')}</ul>`;
+}
+function memberOpening(st){
+ return `<section class="card member-opening" aria-labelledby="member-opening-title">
+  <h2 id="member-opening-title">Orari della sede</h2>
+  <div id="live" role="status">${liveLine(st)||'Stato della sede non disponibile'}</div>
+  <p>Oggi <strong data-opening-today>${esc(todayHours(st?.plan))}</strong></p>
+  ${link('Segna la tua disponibilità','disponibilita')}
+  <details class="disclosure"><summary>Orari dei prossimi giorni</summary><div data-opening-plan>${nextHours(st?.plan)}</div></details>
+ </section>`;
+}
 function updateDateIndicators(){
- const {weekday,hour}=romeNow();
- const nowHm=new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
- const scheduled=main.querySelector('[data-today]')?[...main.querySelectorAll('[data-today]')].some(el=>el.dataset.today.split(';').filter(Boolean).some(x=>{const [a,b]=x.split('-');return nowHm>=a&&nowHm<b;})):openDays.some(([day])=>day===weekday)&&hour>=16&&hour<20;
- main.querySelectorAll('[data-opening-day]').forEach(el=>{
-  if(el.dataset.openingDay===weekday)el.setAttribute('aria-current','date');
-  else el.removeAttribute('aria-current');
- });
- main.querySelectorAll('[data-opening-time]').forEach(el=>{
-  el.classList.toggle('is-scheduled',scheduled);
-  el.querySelector('.opening-now').hidden=!scheduled;
- });
  main.querySelectorAll('[data-start].activity-countdown').forEach(el=>{
   const label=daysLabel(Number(el.dataset.start));
   el.textContent=label;
@@ -94,13 +94,15 @@ setInterval(async()=>{
  if(!live)return;
  const st=await getStatus();
  if(!st||!live.isConnected)return;
- const label=liveLine(st,{publicView:live.hasAttribute('data-public-status')});
+ const label=liveLine(st,{publicView:live.hasAttribute('data-public-status')})||'Stato della sede non disponibile';
  if(live.innerHTML!==label)live.innerHTML=label;
+ const today=main.querySelector('[data-opening-today]'),plan=main.querySelector('[data-opening-plan]');
+ if(plan&&st.plan){
+  const hours=todayHours(st.plan),week=nextHours(st.plan);
+  if(today.textContent!==hours)today.textContent=hours;
+  if(plan.innerHTML!==week)plan.innerHTML=week;
+ }
 },30000);
-function streakMood(){
- const w=window.CCAJoy?.getState()?.weekly;
- return w?.active?['felice',`La Fiamma della Settimana è accesa: ${w.current} ${w.current===1?'settimana':'settimane'} di contributi insieme.`]:null;
-}
 function monthlyGoal(goal){
  if(!goal)return '';
  const month=new Intl.DateTimeFormat('it-IT',{month:'long',year:'numeric',timeZone:'Europe/Rome'}).format(new Date(goal.month+'-01T12:00:00Z'));
@@ -113,97 +115,6 @@ function monthlyGoal(goal){
  <p>${goal.benefit?`<strong>${goal.reached?'Beneficio sbloccato':'Beneficio per tutti'}</strong> · ${esc(goal.benefit)}`:'Il beneficio per tutti è da concordare con l’associazione.'}</p>
  <small class="muted">Si sommano le ore di ciascun socio dopo l’uscita registrata.</small>
  </section>`;
-}
-
-function muSays(page,extra={}){
- const l=S.me?level(S.totals.xp):null;
- const mood=streakMood(extra.streak);
- if(mood)return mood;
- if(page==='home'){
-  if(!l)return ['normale','E boni siemmu!'];
-  if(l.top)return ['festoso','Sei Gran riserva! Dai una mano a chi sale.'];
-  if(l.left<=20)return ['curioso',`Ci sei quasi: ${l.left} XP e arrivi al livello ${l.number+1}!`];
-  return ['normale',`Ciao ${S.me.pseudonym}! Oggi che si fa?`];
- }
- if(page==='missioni')return extra.pending?['curioso',`${extra.pending} ${extra.pending===1?'richiesta aspetta':'richieste aspettano'} un referente. Pazienza!`]:['normale','Apri una missione per vedere i dettagli.'];
- if(page==='calendario')return ['curioso','Prenota un posto: ti aspettiamo!'];
- if(page==='profilo')return ['felice',l?`Livello ${l.number}: ${l.name}. Bella strada!`:'Bella strada!'];
- if(page==='paese')return ['felice',extra.reached?`Il paese cresce: ${extra.reached} ${extra.reached===1?"traguardo":"traguardi"} su ${extra.total}!`:'Il paese è appena nato. Ogni presenza lo fa crescere.'];
- return ['normale','E boni siemmu!'];
-}
-const MU_TIPS={
- home:['Hai già visto le missioni di oggi?','Hai un’idea per lo spazio? Scrivila nelle Proposte.','Controlla la Putìa: forse hai abbastanza Tumazzi!','Hai un’ora libera? La Banca del tempo ti aspetta.','Quando arrivi, inquadra il QR all’ingresso.'],
- missioni:['Ogni missione verificata ti avvicina al prossimo livello.','Le missioni ripetibili danno al massimo 12 Tumazzi a settimana.','Chiedi la verifica a un referente: non puoi verificare le tue.'],
- calendario:['Prenota presto: i posti volano!','Le attività consigliate per te hanno il bollino verde.','Non puoi più venire? Annulla, così il posto va a un altro.'],
- profilo:['Scegli i tuoi interessi: ti consiglio le attività giuste.','Puoi cambiare il tuo nome utente quando vuoi.','Guarda il Percorso: ogni esperienza verificata ti avvicina alla prossima corona.'],
- paese:['Ogni presenza fa crescere il paese.','Il paese è di tutte e tutti: grazie di esserci!'],
- generic:['E boni siemmu!','Un passo alla volta si arriva lontano.','Cca si sta bene insieme.']
-};
-function mu(page,extra){
- if(!S.me)return '';
- const [m,t]=muSays(page,extra);
- // Il consiglio si prepara qui con il contesto della pagina e si mostra solo nel menu.
- return `<template id="mu-advice-template">
-  <details class="disclosure" data-mu-tips="${esc(JSON.stringify([t,...(MU_TIPS[page]||[]),...MU_TIPS.generic]))}" data-i="0">
-   <summary>Altro</summary>
-   <h3>I consigli di Mù</h3>
-   ${cowMascot(m,t)}
-   <button type="button" class="secondary" data-mu-next>Prossimo consiglio</button>
-  </details>
- </template>`;
-}
-document.addEventListener('click',event=>{
- const panel=event.target.closest('button[data-mu-next]')?.closest('[data-mu-tips]');
- if(!panel)return;
- const tips=JSON.parse(panel.dataset.muTips);
- const i=(Number(panel.dataset.i)+1)%tips.length;
- panel.querySelector('.mascot p').textContent=tips[i];
- panel.dataset.i=i;
-});
-
-function nextTip(el){
- if(!el||!el.dataset.tips)return;
- let tips;try{tips=JSON.parse(el.dataset.tips);}catch{return;}
- const i=(Number(el.dataset.i)+1)%tips.length,p=el.querySelector('p');
- el.dataset.i=i;p.classList.add('tip-out');
- setTimeout(()=>{p.textContent=tips[i];p.classList.remove('tip-out');},220);
-}
-setInterval(()=>{if(document.hidden)return;document.querySelectorAll('.mascot.talk').forEach(nextTip);},12000);
-document.addEventListener('click',e=>{const m=e.target.closest('.mascot.talk');if(m)nextTip(m);});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.mascot.talk')){e.preventDefault();nextTip(e.target);}});
-
-const villageThresholds=[.25,.5,1];
-const villageStage=m=>m.growthStage??villageThresholds.filter(t=>(m.growthValue??m.value)>=Math.ceil((m.growthTarget??m.target)*t)).length;
-const villageCount=metrics=>(metrics||[]).reduce((total,m)=>total+villageStage(m),0);
-const villageKeys={giovani:'partecipazione',apertura:'aperture',attivita:'attivita',missioni:'cura'};
-const villageFocus={giovani:[102,105,160,94],apertura:[116,52,158,132],attivita:[216,89,128,82],missioni:[33,134,314,89]};
-function villageScene(metrics){
- const stages=Object.fromEntries((metrics||[]).map(m=>[villageKeys[m.key],Math.min(3,Math.max(0,villageStage(m)))]));
- const scene=theme=>window.CCAQuarter[theme]
-  .replace(/<g data-goal="([^"]+)" data-stage="(\d)"/g,(_,key,n)=>`<g${(stages[key]||0)>=Number(n)?'':' style="display:none"'}`)
-  .replace(/<g data-exact-goal="([^"]+)" data-exact-stage="(\d)"/g,(_,key,n)=>`<g${(stages[key]||0)===Number(n)?'':' style="display:none"'}`);
- return `<div class="village cozy-village" role="img" aria-label="Quartiere della sede: ${villageCount(metrics)} trasformazioni permanenti su 12"><div class="quarter-layer quarter-layer-day">${scene('giorno')}</div><div class="quarter-layer quarter-layer-night">${scene('notte')}</div></div>`;
-}
-const villageLabels={giovani:'Persone e luoghi d’incontro',apertura:'Finestre e lampioni',attivita:'Libri, murales e piazza animata',missioni:'Alberi, fiori e orti'};
-function villageLegend(metrics){
- return `<ul class="village-legend">${(metrics||[]).map(m=>`<li><strong>${villageLabels[m.key]||esc(m.label)}</strong><span>Stadio ${villageStage(m)}/3 · ${[0,25,50,100][villageStage(m)]}%</span><button type="button" class="secondary" data-village-focus="${esc(m.key)}">Guarda la zona ↗</button></li>`).join('')}</ul><button type="button" class="secondary" data-village-focus="all">Vista d’insieme</button>`;
-}
-function villageCard(metrics){
- if(!metrics)return '';
- return section('U paisi crisci',card('<div class="cozy-growth-panel">'+villageScene(metrics)+`<p><strong>${villageCount(metrics)} trasformazioni su 12.</strong> Ogni obiettivo fa crescere il borgo al 25%, al 50% e al 100%. Gli elementi sbloccati restano.</p>`+villageLegend(metrics)+link('Guarda i numeri','paese')+'</div>'));
-}
-async function paese(){
- const metrics=await getCommunity();
- if(!metrics)throw new Error('I numeri del paese non sono disponibili.');
- const n=villageCount(metrics);
- return title('U paisi crisci','Il borgo cresce con ciò che facciamo insieme. Ogni trasformazione sbloccata resta nel paesaggio.')+
-  section('Il paese prende forma',card('<div class="cozy-growth-panel">'+villageScene(metrics)+`<p><strong>${n} trasformazioni su 12.</strong> Tre stadi per ciascun obiettivo: 25%, 50% e 100%.</p>`+villageLegend(metrics)+'</div>'))+
-  section('Indicatori della comunità',grid(metrics.map(m=>{
-   const target=m.growthTarget??m.target;
-   const unit=m.key==='apertura'?' ore':'';
-   return card(`<span class="eyebrow">OBIETTIVO ${m.target}</span><strong class="metric">${m.value} / ${m.target}</strong><h3>${esc(m.label)}</h3><p>${esc(m.note)}</p><progress value="${Math.min(m.target,m.value)}" max="${m.target}" aria-label="${esc(m.label)}"></progress>${m.key==='apertura'?`<p>Aperture cumulative: <strong>${m.growthValue??0} / ${target} ore</strong></p>`:''}<p>Sblocchi a ${villageThresholds.map(t=>Math.ceil(target*t)+unit).join(' · ')}. Stadio permanente ${villageStage(m)}/3.</p>`);
-  }),'two'))+`<details class="disclosure village-map"><summary>Mappa interattiva del borgo</summary>${worldMap()}</details>`+
-  mu('paese',{reached:n,total:12});
 }
 
 const PATHS=[['studio','Studio e conoscenza','book'],['creativita','Creatività e cultura','camera'],['socialita','Socialità e comunità','heart'],['cittadinanza','Cittadinanza e partecipazione','star'],['solidarieta','Solidarietà e cura','plant']];
@@ -255,14 +166,13 @@ async function comunita(){
  const [tr,prop]=await Promise.all([api('/trophies').catch(()=>({trophies:[]})),api('/proposals').catch(()=>({proposals:[]}))]);
  const got=tr.trophies.filter(t=>t.earned).length;
  const open=prop.proposals.filter(p=>p.status==='open').length;
- return title('Comunità','Scambia competenze, porta un’idea e partecipa alle decisioni dello spazio.')+await achievementBoard()+
+ return title('Comunità','Scambia competenze, porta un’idea e partecipa alle decisioni dello spazio.')+
  section('Partecipa alla vita dello spazio',grid([
   card('<span class="eyebrow">DECIDERE INSIEME</span><h3>Assemblea e decisioni</h3><p>Il prossimo incontro, l’ordine del giorno e le decisioni prese insieme.</p>'+link('Vai all’assemblea','assemblea')),
   card(`<span class="eyebrow">LE IDEE DEL GRUPPO</span><h3>Proposte e consultazioni</h3><p>${open} proposte aperte. Proponi un’attività o indica le idee che ti interessano.</p>${link('Proponi e vota','proposte')}`)
  ],'two'))+
  section('Scambi e ricompense',`<div class="support-links"><a href="#banca">Banca del tempo: offri o chiedi un’ora →</a><a href="#mercato">Il mercato →</a><a href="#putia">A Putìa · ${tumazzi(S.totals.cheese)} →</a></div>`)+
- villageCard(await getCommunity())+
- section('Il mio percorso',`<div class="support-links"><a href="#trofei">Trofei · ${got}/${tr.trophies.length} →</a><a href="#presenze">Le mie statistiche →</a></div>`)+mu('home');
+ section('Il mio percorso',`<div class="support-links"><a href="#trofei">Trofei · ${got}/${tr.trophies.length} →</a><a href="#presenze">Le mie statistiche →</a></div>`);
 }
 async function trofei(){
  if(!S.me)return needLogin();

@@ -113,7 +113,7 @@ async function decide(db, logId, organizerId, verdict, env = {}) {
  const boostXp=boost?.xp||0;
  const cheeseCapped = verdict === 'verified' && cheese < log.cheese;
  await notify(db, log.member_id, verdict === 'verified'
-  ? {kind: 'faccenda', level: 'ok', title: `Missione confermata: ${log.name}`, body: `Hai ricevuto ${xp} XP e ${tumazzi(cheese)}.${boostXp ? ` Bonus ruota: +${boostXp} XP.` : ''}${cheeseCapped ? ' I Tumazzi sono ridotti per il limite settimanale.' : ''}`}
+  ? {kind: 'faccenda', level: 'ok', title: `Missione confermata: ${log.name}`, body: `Hai ricevuto ${xp} XP e ${tumazzi(cheese)}.${boostXp ? ` Bonus: +${boostXp} XP.` : ''}${cheeseCapped ? ' I Tumazzi sono ridotti per il limite settimanale.' : ''}`}
   : {kind: 'faccenda', level: 'info', title: `Missione non confermata: ${log.name}`, body: 'Un referente non l’ha convalidata. Chiedi a lui il motivo.'});
  await pushMember(env, db, log.member_id, verdict === 'verified'
   ? {title: `Missione confermata: ${log.name}`, body: `Hai ricevuto ${xp} XP e ${tumazzi(cheese)}.`, url: '/#missioni'}

@@ -10,9 +10,8 @@ avatarColors.arcobaleno=['Arcobaleno',`linear-gradient(90deg,${rainbowColors.map
 const animals=Object.fromEntries(Object.entries(window.CCAArt.avatars).map(([id,name])=>[id,{name,art:scaledArt(id,'avatar-v2',128)}]));
 const cheese=scaledArt('cheese');
 function cowSprite(mood){return scaledArt(Object.hasOwn(window.CCAArt.mu,mood)?mood:'normale','mu',64);}
-function cowMascot(mood,text,tips=[]){
- const all=[text,...tips.filter(t=>t&&t!==text)];
- return `<div class="mascot ${all.length>1?'talk':''}" ${all.length>1?`data-tips="${esc(JSON.stringify(all))}" data-i="0" tabindex="0" role="button" aria-label="Mù: tocca per un altro consiglio"`:''}>${pixelIcon(cowSprite(mood),'mu-sprite')}<div><strong>Mù</strong><p aria-live="polite">${esc(text)}</p></div></div>`;
+function cowMascot(mood,text){
+ return `<div class="mascot">${pixelIcon(cowSprite(mood),'mu-sprite')}<div><strong>Mù</strong><p aria-live="polite">${esc(text)}</p></div></div>`;
 }
 const pixelIcon = (path,kind='')=>`<svg class="pixel-icon ${kind}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${path}</svg>`;
 

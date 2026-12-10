@@ -1,12 +1,16 @@
-// Riceve le notifiche push, apre l'app quando si tocca la notifica e tiene una copia delle pagine per usarle senza rete. Versione 7.
+// Riceve le notifiche push, apre l'app quando si tocca la notifica e tiene una copia delle pagine per usarle senza rete. Versione 9.
 // La nuova versione si attiva subito, senza aspettare che tutte le finestre dell'app si chiudano (su iPhone restano aperte a lungo).
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
 // Senza rete: prima si prova la rete (dati sempre aggiornati), se manca si usa l'ultima copia salvata.
 // Solo richieste GET dello stesso sito; i dati personali (/api) restano sul telefono e si cancellano all'uscita dall'account.
 const PAGES = 'cca-pagine', DATA = 'cca-dati';
-const NO_COPY = ['/api/push/', '/api/auth/check', '/api/auth/token', '/api/ingresso', '/api/client-error', '/api/me/export'];
+const RETIRED = ['/api/achievement-board', '/api/my/daily-wheel'];
+const NO_COPY = ['/api/push/', '/api/auth/check', '/api/auth/token', '/api/ingresso', '/api/client-error', '/api/me/export', ...RETIRED];
+self.addEventListener('activate', event => event.waitUntil(Promise.all([
+ self.clients.claim(),
+ caches.open(DATA).then(cache => Promise.all(RETIRED.map(path => cache.delete(path, {ignoreSearch: true})))).catch(() => {})
+])));
 self.addEventListener('fetch', event => {
  const req = event.request;
  if (req.method !== 'GET') return;

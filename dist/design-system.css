@@ -37,7 +37,7 @@
 /* La stessa azione primaria può essere un pulsante, un invio o un link. */
 body.cozy-theme:not(.tv) :is(button, a.btn):where(:not(
   .secondary, .quiet-actions .btn, .hero .btn + .btn, .tabs .btn,
-  .header-controls .btn, #theme-toggle, .world-pin, .world-menu-launch,
+  .header-controls .btn, #theme-toggle, .world-pin,
   .banner-close, [aria-pressed], [data-action="mission-page"]
 )) {
   min-inline-size: var(--ds-target);
@@ -155,6 +155,17 @@ body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):fo
 
 .cozy-theme .header-controls [hidden] { display: none !important; }
 
+.cozy-theme .member-opening {
+  display: grid;
+  gap: 12px;
+  margin-block-end: 20px;
+}
+
+.cozy-theme .member-opening :is(h2,p) { margin: 0; }
+.member-opening > .btn { justify-self: start; }
+.member-opening summary { min-block-size: var(--ds-target); align-content: center; }
+.member-opening .opening-plan .day-closed { opacity: 1; }
+
 @media screen and (max-width: 999px) {
   html { scroll-padding-bottom: calc(var(--bottom-nav-height) + 72px); }
   html:has(body.has-journey) { scroll-padding-bottom: calc(var(--bottom-nav-height) + 124px); }
@@ -171,9 +182,6 @@ body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):fo
     --nav-float-gap: 16px;
   }
   body.cozy-theme.has-journey { --nav-float-gap: 57px; }
-  body.cozy-theme .world-menu-launch {
-    bottom: calc(var(--bottom-nav-height) + var(--nav-float-gap));
-  }
   body.cozy-theme:not(.tv) main {
     padding-bottom: calc(var(--bottom-nav-height) + var(--nav-float-gap) + 60px);
   }

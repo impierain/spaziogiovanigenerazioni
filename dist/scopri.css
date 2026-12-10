@@ -99,7 +99,13 @@
 
 .discover-facts dt { font-weight: 750; }
 .discover-facts dd { margin: 0; overflow-wrap: anywhere; }
-.discover-week .opening-plan { margin-block-end: 0; }
+.discover-week .opening-plan { gap: 6px; }
+.discover-week .opening-plan li { flex-wrap: wrap; column-gap: 12px; row-gap: 0; }
+.discover-week .opening-plan .day-closed { opacity: 1; }
+
+@media (min-width: 760px) {
+  .discover-week .opening-plan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .discover-actions a:not(.btn), .discover-calendar a {
   display: inline-flex;
   align-items: center;
@@ -129,7 +135,6 @@
 
 .discover-more { border-block-start: 1px solid var(--ds-border); padding-block-start: 8px; }
 .discover-more > :not(summary) { margin-block-start: 12px; }
-.cozy-theme.discovery .world-menu-launch { display: none; }
 
 @media (max-width: 999px) {
   html:has(body.discovery) { scroll-padding-bottom: calc(var(--bottom-nav-height) + 12px); }

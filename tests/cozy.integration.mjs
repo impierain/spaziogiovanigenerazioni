@@ -92,25 +92,4 @@ const context={window:{}};
 runInNewContext(readFileSync(join(root,'dist/cozy-art.js'),'utf8'),context);
 assert.equal(Object.keys(context.window.CCAArt.avatars).length,18);
 assert.ok(context.window.CCAArt.edifici.municipio.includes('<rect'));
-const source=(await import('node:fs')).readdirSync(join(root,'dist/app')).sort().map(f=>readFileSync(join(root,'dist/app',f),'utf8')).join('\n');
-const code=source.slice(source.indexOf('const villageThresholds='),source.indexOf('const PATHS='));
-const visual=runInNewContext(code+';({villageScene,villageCount})',context);
-const metrics=['giovani','apertura','attivita','missioni'].map(key=>({key,growthStage:3}));
-const grown=visual.villageScene(metrics),empty=visual.villageScene(metrics.map(m=>({...m,growthStage:0})));
-assert.equal(visual.villageCount(metrics),12);
-assert.ok(grown.includes('quarter-layer-day')&&grown.includes('quarter-layer-night'));
-assert.equal(grown.includes('<image'),false);assert.equal(grown.includes('sicani.svg'),false);
-assert.ok((empty.match(/display:none/g)||[]).length>(grown.match(/display:none/g)||[]).length);
-const mapContext={S:{me:null},animals:{mucca:{}},pref:{get:(key,fallback)=>fallback},section:(title,body)=>body};
-const mapCode=source.slice(source.indexOf('const worldPlaces='),source.indexOf('function openWorldMenu()'));
-const mapUI=runInNewContext(mapCode+';({worldMap,worldPlaces,worldPlaceInfo})',mapContext);
-const markup=mapUI.worldMap();
-assert.equal((markup.match(/class="world-pin"/g)||[]).length,9);
-assert.match(markup,/<button[^>]+data-world-place="municipio"[^>]*><span>3<\/span>/);
-assert.equal(markup.includes('world-municipio'),false);
-for(const [id] of mapUI.worldPlaces){
- assert.ok(mapUI.worldPlaceInfo[id].features.length>=2);
- assert.ok(mapUI.worldPlaceInfo[id].actions.length>=1);
-}
-assert.equal(mapUI.worldPlaceInfo.municipio.actions[0][1],'comunita');
-console.log('OK: nuovi avatar persistenti, whitelist, crescita cumulativa permanente, scene integrate e municipio.');
+console.log('OK: avatar persistenti e risorse originali conservate, dati delle aperture e progressi cumulativi invariati.');

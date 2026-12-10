@@ -16,6 +16,60 @@ function firstVisit(st,details,upcoming){
   <div class="row">${link('Apri il calendario','calendario')}</div>`,'visit-card'));
 }
 
+const venueDirections=address=>`https://www.google.com/maps/dir/?${new URLSearchParams({api:'1',destination:address})}`;
+const activityHeadingId=id=>`attivita-${id}`;
+function discoveryVenue(status,address){
+ const today=status?.plan?.[0];
+ const hours=today?(today.slots.length?slotsText(today):'Nessuna apertura in programma'):'Orari di oggi non disponibili';
+ const directions=esc(venueDirections(address));
+ return `<section class="discover-venue" aria-labelledby="discover-today">
+  <div class="discover-venue-heading"><h2 id="discover-today">Oggi in sede</h2>
+   <div id="live" class="discover-live" data-public-status role="status">${liveLine(status,{publicView:true})||'Stato della sede non disponibile'}</div></div>
+  <dl class="discover-facts">
+   <div><dt>Orari di oggi</dt><dd>${esc(hours)}</dd></div>
+   <div><dt>Dove siamo</dt><dd>${esc(address)}</dd></div>
+  </dl>
+  <p>Se sei socio, registra la tua presenza in sede con il QR all’ingresso o con il tag NFC.</p>
+  <div class="discover-actions"><a class="btn" href="${directions}">Indicazioni per la sede</a><a href="#spazio/accesso">Come fare il check-in</a></div>
+ </section>`;
+}
+
+function discoveryActivity(activity,address){
+ const open=activity.access_mode==='open';
+ const hasSpace=activity.available>0;
+ const calendarUrl=`#calendario/${encodeURIComponent(activity.id)}`;
+ const directions=esc(venueDirections(address));
+ const contact=`mailto:spaziogiovanigenerazioni@gmail.com?subject=${encodeURIComponent(activity.name)}`;
+ const participation=open?'Puoi venire senza prenotare.':hasSpace?
+  `${activity.available} ${activity.available===1?'posto libero':'posti liberi'}. Il referente conferma la richiesta.`:'Al momento i posti sono esauriti.';
+ const action=open?`<a class="btn" href="${calendarUrl}">Vedi l’appuntamento</a>`:!hasSpace?
+  `<a class="btn" href="${calendarUrl}">Controlla la disponibilità</a>`:S.me?
+  `<a class="btn" href="${calendarUrl}">Vai alla prenotazione</a>`:
+  `<a class="btn" href="${contact}">Chiedi come partecipare</a>`;
+ return `<li><article class="discover-event">
+  <p class="discover-event-date"><time datetime="${new Date(activity.starts_at*1000).toISOString()}">${dateLong(activity.starts_at)}</time></p>
+  <h3>${esc(activity.name)}</h3>
+  <p><strong>Sede di riferimento</strong><br>${esc(address)} · <a href="${directions}">Indicazioni</a></p>
+  ${activity.description?`<p class="discover-event-description">${esc(activity.description)}</p>`:''}
+  <p><strong>${open?'Accesso libero':'Su prenotazione'}</strong><br>${participation}</p>
+  <div class="discover-actions">${action}</div>
+ </article></li>`;
+}
+
+function discoveryFeed(activities,address){
+ const now=Date.now()/1000;
+ const upcoming=activities?.filter(a=>a.public_event&&Number.isFinite(a.starts_at)&&a.starts_at>now)
+  .sort((a,b)=>a.starts_at-b.starts_at).slice(0,3);
+ const content=!upcoming
+  ? `<div class="discover-empty"><p>Non siamo riusciti a caricare gli eventi pubblici.</p>${btn('Riprova','reload')}</div>`
+  : upcoming.length?`<ul class="discover-events" role="list">${upcoming.map(a=>discoveryActivity(a,address)).join('')}</ul>`
+  : '<div class="discover-empty"><p>Non ci sono ancora eventi pubblici in programma. Puoi comunque passare in sede negli orari di apertura.</p></div>';
+ return `<section class="discover-feed" aria-labelledby="discover-events">
+  <h2 id="discover-events">Prossimi eventi pubblici</h2>${content}
+  <p class="discover-calendar"><a href="#calendario">Apri il calendario completo</a></p>
+ </section>`;
+}
+
 const worldPlaces=[
  ['casa','Casa','Profilo personale','profilo',9.5,61],
  ['sede','Sede della gilda','Orari e sede','spazio',51,57],
@@ -56,7 +110,14 @@ let worldTravelTimer,worldStepTimer;
 function stopWorldTravel(){clearTimeout(worldTravelTimer);clearInterval(worldStepTimer);}
 function openWorldMenu(){
  let dialog=document.getElementById('world-menu');if(!dialog){dialog=document.createElement('dialog');dialog.id='world-menu';document.body.append(dialog);}
- dialog.innerHTML=`<div class="world-menu-head"><h2>Menu rapido</h2><form method="dialog"><button aria-label="Chiudi il menu rapido" class="secondary">×</button></form></div><div class="world-menu-grid">${worldLinks()}</div><div class="world-extra"><a href="#calendario">Calendario</a><a href="#banca">Banca del tempo</a><a href="#presenze">Statistiche personali</a>${isOrganizer()?'<a href="#referenti">Area referenti</a>':''}${!S.me?'<a href="#accedi">Accedi o richiedi le credenziali</a>':''}</div>`;
+ const memberView=S.me&&!document.body.classList.contains('discovery');
+ const links=memberView
+  ? `<div class="world-menu-grid">${worldLinks()}</div><div class="world-extra"><a href="#calendario">Calendario</a><a href="#profilo">Profilo</a><a href="#banca">Banca del tempo</a><a href="#presenze">Statistiche personali</a>${isOrganizer()?'<a href="#referenti">Area referenti</a>':''}</div>`
+  : `<div class="world-extra"><a href="#scopri">Scopri</a><a href="#calendario">Calendario</a><a href="#spazio">Orari e sede</a><a href="#${S.me?'home':'accedi'}">Area Soci</a></div>`;
+ dialog.setAttribute('aria-labelledby','world-menu-title');
+ dialog.innerHTML=`<div class="world-menu-head"><h2 id="world-menu-title">Menu rapido</h2><form method="dialog"><button aria-label="Chiudi il menu rapido" class="secondary">×</button></form></div>${links}`;
+ const advice=main.querySelector('#mu-advice-template');
+ if(memberView&&advice)dialog.append(advice.content.cloneNode(true));
  dialog.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>dialog.close()));
  dialog.showModal();
 }
@@ -69,12 +130,13 @@ document.addEventListener('click',event=>{
   const destination=worldPlaces.find(p=>p[0]===enter.dataset.worldEnter);
   if(destination){
    document.getElementById('world-place-info')?.close();stopWorldTravel();
-   pref.set('world-place-'+(S.me?.id||'guest'),destination[0]);
+   const member=document.body.classList.contains('discovery')?null:S.me;
+   pref.set('world-place-'+(member?.id||'guest'),destination[0]);
    const map=document.querySelector('.world-map'),player=map?.querySelector('.world-player');
    if(player&&map.offsetParent!==null&&pref.get('world-walk','false')==='true'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     event.preventDefault();player.classList.add('is-walking');
     player.style.left=destination[4]+'%';player.style.top=(destination[5]+6)+'%';
-    const species=Object.hasOwn(animals,S.me?.avatarSpecies)?S.me.avatarSpecies:'mucca';let frame=0;
+    const species=Object.hasOwn(animals,member?.avatarSpecies)?member.avatarSpecies:'mucca';let frame=0;
     worldStepTimer=setInterval(()=>{player.src=`art/micro/${species}-passo-${1+(frame++%2)}.svg`;},150);
     worldTravelTimer=setTimeout(()=>{clearInterval(worldStepTimer);player.src=`art/micro/${species}.svg`;location.hash=enter.hash;},650);
    }
@@ -89,15 +151,19 @@ document.addEventListener('click',event=>{
 document.addEventListener('change',event=>{if(event.target.matches('[data-world-walk]'))pref.set('world-walk',String(event.target.checked));});
 window.addEventListener('hashchange',()=>{stopWorldTravel();document.getElementById('world-menu')?.close();document.getElementById('world-place-info')?.close();});
 
-function homeIntro(afterHero=''){
+function homeIntro({member=false}={}){
+ if(!member)return `<header class="discover-intro">
+  <div><h1>CCA SIEMMU</h1><p>Uno spazio gratuito per studiare, incontrarsi e proporre attività, tra Cammarata e San Giovanni Gemini.</p></div>
+  <div class="discover-landscape" aria-hidden="true">
+   <img class="discover-day" src="art/paesaggi/borgo-v2-giorno.webp" alt="" width="1536" height="1024" decoding="async">
+   <img class="discover-night" src="art/paesaggi/borgo-v2-notte.webp" alt="" width="1536" height="1024" decoding="async">
+  </div>
+ </header>`;
  const artLabel='Cammarata e San Giovanni Gemini ai piedi di Monte Cammarata, in pixel art';
- return `<header class="hero home-hero ${S.me?'member-hero':''}"><div class="hero-copy"><span class="eyebrow">CAMMARATA + SAN GIOVANNI GEMINI</span><h1>CCA SIEMMU</h1>
+ return `<header class="hero home-hero member-hero"><div class="hero-copy"><span class="eyebrow">CAMMARATA + SAN GIOVANNI GEMINI</span><h1>Area Soci</h1>
  <p class="hero-motto">E boni siemmu</p><p class="hero-local">Uno spazio da vivere insieme: incontri, idee e piccoli gesti che fanno crescere la comunità.</p>
- <div class="row">${link('Apri il calendario','calendario')} ${link(S.me?'Vai alle missioni':'Accedi o chiedi un invito',S.me?'missioni':'accedi')}</div>
- ${S.me?'':'<p class="entry-hint">Il calendario si apre senza account.</p>'}</div>
- <div class="home-scenery"><img class="scenery-day" src="art/paesaggi/borgo-v2-giorno.webp" loading="lazy" decoding="async" alt="${artLabel}"><img class="scenery-night" src="art/paesaggi/borgo-v2-notte.webp" loading="lazy" decoding="async" alt="${artLabel} di notte"></div></header>
- ${afterHero}${!S.me?`<section class="space-signpost"><div><span class="eyebrow">LO SPAZIO GIOVANI</span><h2>Un posto da usare, uno spazio da fare insieme</h2>
- <p>Aula studio, laboratori tra pari e idee da portare in assemblea. Per chi ha dai 14 ai 30 anni a Cammarata e San Giovanni Gemini.</p></div>${link('Vieni per la prima volta?','spazio')}</section>`:''}`;
+ <div class="row">${link('Apri il calendario','calendario')} ${link('Vai alle missioni','missioni')}</div>
+ </div><div class="home-scenery"><img class="scenery-day" src="art/paesaggi/borgo-v2-giorno.webp" loading="lazy" decoding="async" alt="${artLabel}"><img class="scenery-night" src="art/paesaggi/borgo-v2-notte.webp" loading="lazy" decoding="async" alt="${artLabel} di notte"></div></header>`;
 }
 const wheelArt=`<div class="wheel-stage" aria-hidden="true"><svg class="wheel-disc" viewBox="0 0 64 64" shape-rendering="crispEdges">${window.CCAArt.interfaccia.ruota}</svg><span class="wheel-pointer"><img src="art/interfaccia/indicatore-ruota.svg" width="32" height="32" alt=""></span></div>`;
 const dailyText=p=>p.kind==='xp'?'Hai trovato 5 XP!':p.kind==='boost'?'Moltiplicatore XP ×2 attivo fino a mezzanotte.':'Una curiosità dai Sicani';
@@ -162,13 +228,24 @@ async function achievementBoard(){
  }catch{return '';}
 }
 async function home(){
- const [st,community,details,acts]=await Promise.all([getStatus(),api('/community').catch(()=>null),visitInfo(),api('/activities').catch(()=>({activities:[]}))]);
- return homeIntro(section('Quando siamo aperti',openingCard(st)))+link('U paisi crisci · Il borgo e i suoi progressi','paese')+monthlyGoal(community?.monthlyGoal)+await achievementBoard()+firstVisit(st,details,nextActivity(acts.activities))+
-   section('Come funziona',grid([
+ const [status,community,details,acts,board]=await Promise.all([
+  getStatus(),api('/community').catch(()=>null),visitInfo(),api('/activities').catch(()=>null),achievementBoard()
+ ]);
+ const address=details?.address?.trim()||venueAddress;
+ const about=section('Come funziona',grid([
    card('<h3>Vieni in sede</h3><p>Ingresso e uscita vengono registrati dai referenti: così sappiamo quante ore lo spazio resta vivo.</p>'),
    card('<h3>Partecipa</h3><p>Prenota le attività del calendario e dai una mano con le missioni: ogni impegno verificato vale XP e Tumazzi.</p>'),
    card('<h3>Cresci</h3><p>Sali di livello, guarda le tue presenze e contribuisci a far crescere lo spazio.</p>')
-  ]))+mu('home');
+  ]));
+ return `<div class="discover-page">${homeIntro()}${discoveryVenue(status,address)}${discoveryFeed(acts?.activities,address)}
+  <details class="disclosure discover-more"><summary>Altro su Cca Siemmu</summary>
+   ${status?.plan?.length?`<details class="disclosure discover-week"><summary>Orari dei prossimi giorni</summary>${planList(status.plan)}</details>`:''}
+   <p>Aula studio, laboratori tra pari e idee da portare in assemblea, per chi ha dai 14 ai 30 anni.</p>
+   <p><a href="#spazio">Prima visita, accessibilità e contatti</a></p>
+   <p><a href="#paese">U paisi crisci · Il borgo e i suoi progressi</a></p>
+   ${about}${monthlyGoal(community?.monthlyGoal)}${board}
+  </details>
+ </div>`;
 }
 function homeShortcuts(){
  const personal=[
@@ -202,7 +279,7 @@ async function homeMember(){
   const waiting=pending.chores.filter(c=>c.memberId!==S.me.id).length;
   extra=`<section class="admin-compact"><h2>Da gestire (per i referenti)</h2><div class="admin-chips"><a href="#referenti/presenze">${pixelIcon(navIcons.comunita)}<strong>${inside.presenti.length}</strong><span>In sede →</span></a><a href="#referenti/missioni">${pixelIcon(navIcons.missioni)}<strong>${waiting}</strong><span>Da verificare →</span></a></div></section>`;
  }
- return homeIntro()+(S.autoOut?card('<h3>Uscita registrata in automatico</h3>'+autoOutForm(S.autoOut)):'')+(S.pushSilent?card('<h3>Le notifiche non ti arrivano?</h3><p>Abbiamo provato a mandartene alcune, ma il telefono non risulta averle mostrate. Controlla che non siano silenziate o in «Non disturbare», oppure riattivale.</p>'+link('Apri le impostazioni','#impostazioni')):'')+presenceCta(pres)+await pushNudge()+await aulaCard(false)+(window.CCAJoy?.homePanel()||'')+
+ return homeIntro({member:true})+(S.autoOut?card('<h3>Uscita registrata in automatico</h3>'+autoOutForm(S.autoOut)):'')+(S.pushSilent?card('<h3>Le notifiche non ti arrivano?</h3><p>Abbiamo provato a mandartene alcune, ma il telefono non risulta averle mostrate. Controlla che non siano silenziate o in «Non disturbare», oppure riattivale.</p>'+link('Apri le impostazioni','#impostazioni')):'')+presenceCta(pres)+await pushNudge()+await aulaCard(false)+(window.CCAJoy?.homePanel()||'')+
  `<div class="grid stats home-stats" aria-label="Personaggio, Tumazzi, orari e partecipazione settimanale">${card(profileChip()+`<a class="profile-wallet" href="#putia" aria-label="${tumazzi(S.totals.cheese)} · apri A Putìa">${pixelIcon(cheese)}<span>Tumazzi</span><strong>${S.totals.cheese}</strong></a>`,'profile-stat')}
  ${openingCard(st)}${streakPanel(streak)}</div>`+
  monthlyGoal(community?.monthlyGoal)+homeShortcuts()+extra+await dailyWheelPanel()+await achievementBoard()+
@@ -224,7 +301,7 @@ async function calendario(){
   else if(a.available<=0)action=badge('Posti esauriti');
   else action=btn('Prenota un posto','reserve',a.id)+(b&&b.status==='declined'?`<p class="muted">La richiesta precedente è stata rifiutata.</p>`:'');
   const rec=S.me&&a.path&&(S.me.interests||[]).includes(a.path);
-  return card(`${rec?`<p>${badge('Consigliata per te')}</p>`:''}<h3>${esc(a.name)}</h3><p><strong>${activityDate(a.starts_at)}</strong></p><p>${activityBadges(a)}</p>${a.access_mode==='open'?'':`<p>${Math.max(0,a.available)} posti liberi su ${a.capacity}</p>`}${activityDescription(a)}<p class="muted">${esc(a.verification_rule)}</p>${action}`);
+  return card(`${rec?`<p>${badge('Consigliata per te')}</p>`:''}<h3 id="${esc(activityHeadingId(a.id))}" tabindex="-1">${esc(a.name)}</h3><p><strong>${activityDate(a.starts_at)}</strong></p><p>${activityBadges(a)}</p>${a.access_mode==='open'?'':`<p>${Math.max(0,a.available)} posti liberi su ${a.capacity}</p>`}${activityDescription(a)}<p class="muted">${esc(a.verification_rule)}</p>${action}`);
  }),'two'):card('<h3>Ancora nulla in calendario</h3><p>I referenti pubblicheranno qui le prossime attività.</p>');
  const assemblyCard=meeting?.startsAt>Date.now()/1000?section('Prossima assemblea',card(`<h3>Assemblea dei giovani</h3><p><strong>${dateLong(meeting.startsAt)}</strong></p><p>${esc(meeting.location)}</p><p class="meeting-notes">${esc(meeting.agenda)}</p>${S.me?link('Assemblea e decisioni','assemblea'):''}`)):section('Assemblea',card('<p>La prossima convocazione sarà pubblicata qui.</p>'));
  return title('Calendario','Per le attività ad accesso libero puoi presentarti direttamente. Dove serve una prenotazione, un referente conferma il posto.')+assemblyCard+section('Prossime attività',body)+
@@ -237,7 +314,7 @@ async function spazio(){
  firstVisit(st,details,nextActivity(acts.activities))+
  section('Chi può partecipare',grid([
   card('<h3>A chi si rivolge</h3><p>Il progetto si rivolge principalmente a chi ha tra 14 e 30 anni e vive nei due paesi. Puoi venire per studiare, incontrare altre persone o proporre un’attività.</p>'+link(S.me?'Apri il calendario':'Prima volta?',S.me?'calendario':'accedi')),
-  card(`<h3>Come entri</h3><p>All’ingresso e all’uscita puoi usare il QR. Puoi anche avvicinare il telefono al tag NFC. Un referente può aiutarti se hai dimenticato di registrarti.</p>${link(S.me?'Le mie presenze':'Accedi',S.me?'presenze':'accedi')}`,'green')
+   card(`<h3 id="checkin-istruzioni" tabindex="-1">Come entri</h3><p>All’ingresso e all’uscita puoi usare il QR. Puoi anche avvicinare il telefono al tag NFC. Un referente può aiutarti se hai dimenticato di registrarti.</p>${link(S.me?'Le mie presenze':'Accedi',S.me?'presenze':'accedi')}`,'green')
  ],'space-visit'))+
  section('Come si partecipa',card('<h3>Dall’idea all’assemblea</h3><p>Puoi proporre un laboratorio, dare una mano con le missioni o portare una questione all’assemblea in sede. Ascolta chi usa lo spazio, rispetta le differenze e lascia in ordine i materiali comuni.</p>'))+
  section('Il paese',card(`<p>Guarda come cresce il borgo con le attività dello spazio.</p>${link('U paisi crisci','paese')}`))+

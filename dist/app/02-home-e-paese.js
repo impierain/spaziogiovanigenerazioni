@@ -1,23 +1,48 @@
 /* CCA SIEMMU · 02-home-e-paese.js — parte 2 di 7. I file si caricano in ordine (index.html) e condividono le variabili globali. */
 /* ---- navigazione ---- */
 const navDefs={
- home:['Home','home'],calendario:['Calendario','calendario'],spazio:['Spazio','comunita'],comunita:['Comunità','comunita'],accedi:['Accedi','profilo'],
- missioni:['Missioni','missioni'],presenze:['Statistiche','comunita'],trofei:['Trofei','comunita'],putia:['Putìa','comunita'],banca:['Banca','comunita'],proposte:['Proposte','comunita'],referenti:['Referenti','referenti'],profilo:['Profilo','profilo']
+ scopri:['Scopri','home'],calendario:['Calendario','calendario'],spazio:['Spazio','comunita'],
+ home:['Area Soci','profilo'],accedi:['Area Soci','profilo'],missioni:['Missioni','missioni'],comunita:['Comunità','comunita']
 };
+const primaryNav=document.querySelector('#nav');
+const navBySession={
+ guest:['scopri','calendario','spazio','accedi'],
+ member:['scopri','calendario','home','missioni','comunita']
+};
+const communityNavPages=new Set(['banca','assemblea','proposte','mercato','putia']);
+const memberNavPages=new Set(['profilo','presenze','trofei','referenti','impostazioni','notifiche','disponibilita']);
+if(typeof ResizeObserver==='function'){
+ new ResizeObserver(([entry])=>{
+  document.documentElement.style.setProperty('--bottom-nav-height',`${entry.target.offsetHeight}px`);
+ }).observe(primaryNav);
+}
 function renderChrome(active){
- const ids=!S.me?['home','calendario','spazio','accedi']:isOrganizer()?['home','calendario','missioni','comunita','referenti','profilo']:['home','calendario','missioni','comunita','profilo'];
- const nav=document.querySelector('#nav');
- if(['banca','assemblea','proposte','mercato'].includes(active))active='comunita';
- nav.style.setProperty('--cols',ids.length);
- nav.innerHTML=ids.map(id=>`<a href="#${id}" ${active===id?'aria-current="page"':''}><span class="nav-icon-tile" aria-hidden="true">${pixelIcon(navIcons[navDefs[id][1]],'nav-icon')}</span>${navDefs[id][0]}</a>`).join('');
+ const session=S.me?'member':'guest';
+ if(primaryNav.dataset.session!==session){
+  const ids=navBySession[session];
+  primaryNav.dataset.session=session;
+  primaryNav.style.setProperty('--cols',ids.length);
+  primaryNav.innerHTML=ids.map(id=>{
+   const [label,icon]=navDefs[id];
+   return `<a href="#${id}"><span class="nav-icon-tile" aria-hidden="true">${pixelIcon(navIcons[icon],'nav-icon')}</span><span class="nav-label">${label}</span></a>`;
+  }).join('');
+ }
+ for(const item of primaryNav.children){
+  const id=item.hash.slice(1);
+  if(active===id)item.setAttribute('aria-current','page');
+  else if(id==='comunita'&&communityNavPages.has(active))item.setAttribute('aria-current','location');
+  else if(id==='home'&&memberNavPages.has(active))item.setAttribute('aria-current','location');
+  else item.removeAttribute('aria-current');
+ }
+ const showMemberControls=!!S.me&&active!=='scopri';
  const bell=document.querySelector('#notifications');
- bell.hidden=!S.me;
- if(S.me){bell.setAttribute('aria-label',S.unread?`Notifiche, ${S.unread} da leggere`:'Notifiche');bell.innerHTML=bellIcon()+(S.unread?`<span class="unread" aria-hidden="true">${S.unread}</span>`:'');}
+ bell.hidden=!showMemberControls;
+ if(showMemberControls){bell.setAttribute('aria-label',S.unread?`Notifiche, ${S.unread} da leggere`:'Notifiche');bell.innerHTML=bellIcon()+(S.unread?`<span class="unread" aria-hidden="true">${S.unread}</span>`:'');}
  const gear=document.querySelector('#settings-link');
- if(gear){gear.hidden=!S.me;if(!gear.innerHTML.includes('svg'))gear.innerHTML=gearIcon();if(active==='impostazioni')gear.setAttribute('aria-current','page');else gear.removeAttribute('aria-current');}
+ if(gear){gear.hidden=!showMemberControls;if(!gear.innerHTML.includes('svg'))gear.innerHTML=gearIcon();if(active==='impostazioni')gear.setAttribute('aria-current','page');else gear.removeAttribute('aria-current');}
  const wallet=document.querySelector('#wallet-link');
- wallet.hidden=!S.me;
- if(S.me){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
+ wallet.hidden=!showMemberControls;
+ if(showMemberControls){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
 }
 
 /* ---- orari, stato live, Mù, paese, albero, festa ---- */
@@ -27,9 +52,9 @@ const dayNames=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const slotsText=d=>d.slots.length?d.slots.map(x=>`${x.from}–${x.to}`).join(' · '):'chiuso';
 const planList=plan=>`<ul class="opening-plan" aria-label="Orari dei prossimi giorni">${plan.slice(0,7).map((d,i)=>`<li class="${d.slots.length?'day-open':'day-closed'}"><strong>${i===0?'Oggi':i===1?'Domani':`${dayNames[d.weekday]} ${Number(d.date.slice(8))}`}</strong><span>${slotsText(d)}</span></li>`).join('')}</ul>`;
 const getCommunity=async()=>{try{return (await api('/community')).metrics;}catch{return null;}};
-function liveLine(st){
+function liveLine(st,{publicView=false}={}){
  if(!st)return '';
- const n=st.count,label=st.open?(n===undefined?'Aperto ora':`Aperto ora · ${n} ${n===1?'persona dentro':'persone dentro'}`):'Chiuso al momento';
+ const n=publicView?undefined:st.count,label=st.open?(n===undefined?'Aperto ora':`Aperto ora · ${n} ${n===1?'persona dentro':'persone dentro'}`):'Chiuso al momento';
  return `<span class="live ${st.open?'live-on':'live-off'}"><span class="live-dot" aria-hidden="true"></span>${label}</span>`;
 }
 const openingDetails=st=>`<p><strong>${esc(st?.days||'Da mercoledì a domenica · novembre 2026')} · ${esc(st?.hours||'16:00–20:00')}</strong></p>`;
@@ -65,9 +90,12 @@ function updateDateIndicators(){
 setInterval(async()=>{
  if(document.hidden)return;
  updateDateIndicators();
- if(!main.querySelector('#live'))return;
- const st=await getStatus(),again=main.querySelector('#live');
- if(st&&again&&again.innerHTML!==liveLine(st))again.innerHTML=liveLine(st);
+ const live=main.querySelector('#live');
+ if(!live)return;
+ const st=await getStatus();
+ if(!st||!live.isConnected)return;
+ const label=liveLine(st,{publicView:live.hasAttribute('data-public-status')});
+ if(live.innerHTML!==label)live.innerHTML=label;
 },30000);
 function streakMood(){
  const w=window.CCAJoy?.getState()?.weekly;
@@ -112,30 +140,25 @@ const MU_TIPS={
  generic:['E boni siemmu!','Un passo alla volta si arriva lontano.','Cca si sta bene insieme.']
 };
 function mu(page,extra){
+ if(!S.me)return '';
  const [m,t]=muSays(page,extra);
- return `<button type="button" class="mu-launch" popovertarget="mu-popover" aria-label="Apri i consigli di Mù">${pixelIcon(cowSprite(m))}<span>Mù</span></button>
- <aside id="mu-popover" class="mu-popover" popover aria-label="I consigli di Mù">
-  <button type="button" class="secondary mu-close" popovertarget="mu-popover" popovertargetaction="hide" aria-label="Chiudi i consigli">×</button>
-  <div class="mu-advice" role="button" tabindex="0" aria-label="Mù: prossimo consiglio" data-tips="${esc(JSON.stringify([t,...(MU_TIPS[page]||[]),...MU_TIPS.generic]))}" data-i="0">
-   ${cowMascot(m,t)}<span class="muted">Tocca per un altro consiglio</span>
-  </div>
- </aside>`;
-}
-function advanceMu(el){
- const tips=JSON.parse(el.dataset.tips);
- const i=(Number(el.dataset.i)+1)%tips.length;
- el.querySelector('.mascot p').textContent=tips[i];
- el.dataset.i=i;
+ // Il consiglio si prepara qui con il contesto della pagina e si mostra solo nel menu.
+ return `<template id="mu-advice-template">
+  <details class="disclosure" data-mu-tips="${esc(JSON.stringify([t,...(MU_TIPS[page]||[]),...MU_TIPS.generic]))}" data-i="0">
+   <summary>Altro</summary>
+   <h3>I consigli di Mù</h3>
+   ${cowMascot(m,t)}
+   <button type="button" class="secondary" data-mu-next>Prossimo consiglio</button>
+  </details>
+ </template>`;
 }
 document.addEventListener('click',event=>{
- const popup=event.target.closest('#mu-popover');
- if(!popup||event.target.closest('button,a'))return;
- advanceMu(popup.querySelector('.mu-advice'));
-});
-document.addEventListener('keydown',event=>{
- if(!event.target.matches('.mu-advice')||!['Enter',' '].includes(event.key))return;
- event.preventDefault();
- advanceMu(event.target);
+ const panel=event.target.closest('button[data-mu-next]')?.closest('[data-mu-tips]');
+ if(!panel)return;
+ const tips=JSON.parse(panel.dataset.muTips);
+ const i=(Number(panel.dataset.i)+1)%tips.length;
+ panel.querySelector('.mascot p').textContent=tips[i];
+ panel.dataset.i=i;
 });
 
 function nextTip(el){

@@ -3,6 +3,7 @@ Apre le pagine principali come socio e come referente e fallisce se compare un e
 o se manca il contenuto atteso. Uso: python3 tests/pagine.e2e.py (serve `pip install playwright` + `playwright install chromium`)."""
 import hashlib, os, re, secrets, signal, subprocess, sys, time, urllib.request
 from playwright.sync_api import expect, sync_playwright
+from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.environ.get('E2E_STATE', '/tmp/cca-e2e-state')
@@ -19,6 +20,151 @@ def contrast(foreground, background):
         return sum(weight * channel for weight, channel in zip((.2126, .7152, .0722), channels))
     darker, lighter = sorted((luminance(foreground), luminance(background)))
     return (lighter + .05) / (darker + .05)
+
+def check_chrome(page, who):
+    expected = ['Scopri', 'Calendario', 'Area Soci', 'Missioni', 'Comunità'] if who else ['Scopri', 'Calendario', 'Spazio', 'Area Soci']
+    nav = page.locator('#nav')
+    page.goto(f'{BASE}/')
+    page.get_by_role('heading', name='CCA SIEMMU', exact=True).wait_for()
+    assert nav.locator('[aria-current="page"]').inner_text() == 'Scopri'
+    assert page.locator('form[data-form="login"], [data-action="checkin"], #journey-bar, dialog[open]').count() == 0
+    member_controls = page.locator('#wallet-link, #notifications, #settings-link')
+    assert member_controls.filter(visible=True).count() == 0, (who, member_controls.evaluate_all(
+        'controls => controls.map(el => [el.id, el.hidden, getComputedStyle(el).display])'))
+    page.get_by_role('link', name='Vai al contenuto').press('Enter')
+    assert page.evaluate("document.activeElement.id") == 'main' and page.url == f'{BASE}/'
+    nav.get_by_role('link', name='Area Soci', exact=True).click()
+    if who:
+        page.get_by_role('heading', name='Area Soci', exact=True).wait_for()
+        page.locator('.world-menu-launch').click()
+        menu = page.get_by_role('dialog', name='Menu rapido')
+        assert menu.get_by_role('link', name='Profilo', exact=True).is_visible()
+        assert menu.get_by_role('link', name='Area referenti', exact=True).is_visible() == (who == 'referente')
+        page.keyboard.press('Escape')
+    else:
+        page.locator('form[data-form="login"]').wait_for()
+    page.locator('.top .brand').click()
+    page.get_by_role('heading', name='CCA SIEMMU', exact=True).wait_for()
+    assert nav.locator('[aria-current="page"]').inner_text() == 'Scopri'
+    for scheme in ('light', 'dark'):
+        page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
+        for width in (320, 390, 1280):
+            page.set_viewport_size({'width': width, 'height': 844})
+            page.goto(f'{BASE}/#home')
+            selector = 'main [data-action="checkin"]' if who else 'main .discover-venue a.btn'
+            primary = page.locator(selector).first
+            primary.wait_for(timeout=15000)
+            links = nav.get_by_role('link')
+            assert links.all_inner_texts() == expected, (who, scheme, width, links.all_inner_texts())
+            assert nav.locator('[aria-current="page"]').inner_text() == ('Area Soci' if who else 'Scopri')
+            box = nav.bounding_box()
+            if width < 1000:
+                assert abs(box['y'] + box['height'] - 844) <= 1, (who, scheme, width, box)
+            for item in links.all():
+                rect = item.bounding_box()
+                assert min(rect['width'], rect['height']) >= 44, (who, scheme, width, item.inner_text(), rect)
+                assert rect['x'] >= 0 and rect['x'] + rect['width'] <= width + 1
+                assert float(item.evaluate("(el) => parseFloat(getComputedStyle(el).fontSize)")) >= 16
+                foreground, background, icon, tile = item.evaluate("""el => {
+                    const link = getComputedStyle(el);
+                    return [link.color, el.hasAttribute('aria-current') ? link.backgroundColor
+                        : getComputedStyle(el.closest('nav')).backgroundColor,
+                        getComputedStyle(el.querySelector('[fill="#29251F"]')).fill,
+                        getComputedStyle(el.querySelector('.nav-icon-tile')).backgroundColor];
+                }""")
+                assert contrast(foreground, background) >= 4.5, (scheme, item.inner_text(), foreground, background)
+                assert contrast(icon, tile) >= 3, (scheme, item.inner_text(), icon, tile)
+            links.first.focus()
+            page.keyboard.press('Tab')
+            focused = links.nth(1)
+            assert focused.evaluate("(el) => el.matches(':focus-visible')")
+            outline = focused.evaluate('(el) => getComputedStyle(el).outlineColor')
+            surface = nav.evaluate('(el) => getComputedStyle(el).backgroundColor')
+            assert contrast(outline, surface) >= 3, (scheme, outline, surface)
+            assert primary.bounding_box()['height'] >= 48, (who, scheme, width, primary.bounding_box())
+            for hovered in (False, True):
+                if hovered:
+                    primary.hover()
+                fg, bg, radius = primary.evaluate("""el => {
+                    const style = getComputedStyle(el);
+                    return [style.color, style.backgroundColor, style.borderRadius];
+                }""")
+                assert contrast(fg, bg) >= 4.5 and radius == '6px', (scheme, hovered, fg, bg, radius)
+    if who:
+        page.goto(f'{BASE}/#assemblea')
+        page.get_by_role('heading', name='Assemblea e decisioni', exact=True).wait_for()
+        assert page.locator('#nav [aria-current="location"]').inner_text() == 'Comunità'
+
+def check_discovery(page, member):
+    now = int(time.time())
+    def activity(id, name, offset, public=1, mode='open', available=5):
+        return {'id': id, 'name': name, 'starts_at': now + offset, 'public_event': public,
+                'access_mode': mode, 'available': available, 'capacity': 5,
+                'description': 'Indicazioni specifiche nella descrizione.', 'verification_rule': 'Presenza'}
+
+    events = [
+        activity('tardi', 'Quarto evento', 4 * 86400),
+        activity('passato', 'Evento concluso', -86400),
+        activity('interno', 'Incontro interno', 3600, public=0),
+        activity('pieno', 'Evento al completo', 3 * 86400, mode='booking', available=0),
+        activity('aperto', 'Evento ad accesso libero', 86400),
+        activity('prenota', 'Laboratorio su prenotazione', 2 * 86400, mode='booking', available=1),
+    ]
+    address = 'Corso Francesco Crispi 34, San Giovanni Gemini'
+    status = {'open': True, 'count': 8}
+    page.route('**/api/activities', lambda route: route.fulfill(json={'activities': events}))
+    page.route('**/api/status', lambda route: route.fulfill(json=status))
+    page.route('**/api/orari', lambda route: route.fulfill(json={'days': [{'weekday': 0, 'slots': [{'from': '16:00', 'to': '20:00'}]}]}))
+    page.route('**/api/space/visit', lambda route: route.fulfill(json={'visit': {'address': address}}))
+    page.set_viewport_size({'width': 320, 'height': 844})
+    page.clock.install()
+    page.goto(f'{BASE}/#scopri')
+    venue = page.get_by_role('region', name='Oggi in sede')
+    venue.wait_for()
+    assert 'Aperto ora' in venue.inner_text() and 'persone dentro' not in venue.inner_text()
+    assert '16:00–20:00' in venue.inner_text()
+    directions = venue.get_by_role('link', name='Indicazioni per la sede').get_attribute('href')
+    assert parse_qs(urlparse(directions).query)['destination'] == [address]
+    feed = page.get_by_role('region', name='Prossimi eventi pubblici')
+    assert feed.get_by_role('heading', level=3).all_inner_texts() == [
+        'Evento ad accesso libero', 'Laboratorio su prenotazione', 'Evento al completo'
+    ]
+    assert feed.locator('time[datetime]').count() == 3
+    assert feed.get_by_role('link', name='Indicazioni', exact=True).count() == 3
+    assert feed.get_by_role('link', name='Controlla la disponibilità').is_visible()
+    assert page.get_by_text('Altro su Cca Siemmu', exact=True).is_visible()
+    assert page.locator('main .world-map').count() == 0
+    assert not page.locator('.world-menu-launch').is_visible()
+    assert page.locator('.discover-page').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    shots = os.environ.get('E2E_SCREENSHOTS')
+    if shots and not member:
+        page.screenshot(path=os.path.join(shots, 'scopri-eventi.png'), full_page=True)
+    status['open'] = False
+    page.clock.fast_forward(31_000)
+    venue.get_by_text('Chiuso al momento').wait_for()
+    status['open'] = True
+    page.clock.fast_forward(31_000)
+    venue.get_by_text('Aperto ora', exact=True).wait_for()
+    assert 'persone dentro' not in venue.inner_text()
+    venue.get_by_role('link', name='Come fare il check-in').click()
+    expect(page.locator('#checkin-istruzioni')).to_be_focused()
+    page.goto(f'{BASE}/#scopri')
+    if member:
+        feed.get_by_role('link', name='Vai alla prenotazione').click()
+        expect(page.locator('#attivita-prenota')).to_be_focused()
+        assert page.get_by_role('button', name='Prenota un posto').is_visible()
+    else:
+        contact = feed.get_by_role('link', name='Chiedi come partecipare')
+        assert contact.get_attribute('href').startswith('mailto:')
+        feed.get_by_role('link', name='Vedi l’appuntamento').click()
+        expect(page.locator('#attivita-aperto')).to_be_focused()
+    events[:] = []
+    page.goto(f'{BASE}/#scopri')
+    feed.get_by_text('Non ci sono ancora eventi pubblici in programma.', exact=False).wait_for()
+    page.unroute('**/api/activities')
+    page.route('**/api/activities', lambda route: route.fulfill(status=503, json={'error': 'Non disponibile'}))
+    page.reload()
+    feed.get_by_role('button', name='Riprova').wait_for()
 
 def check_missions(page, organizer):
     page.set_viewport_size({'width': 320, 'height': 844})
@@ -112,7 +258,7 @@ try:
     shots = os.environ.get('E2E_SCREENSHOTS')
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for who, pages in (('socio', member_pages), ('referente', organizer_pages), (None, {'home': 'CCA SIEMMU', 'calendario': 'Serata giochi'})):
+        for who, pages in (('socio', member_pages), ('referente', organizer_pages), (None, {'home': 'CCA SIEMMU', 'calendario': 'Serata giochi', 'paese': 'U paisi crisci'})):
             ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
             if who:
                 ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens[who], 'domain': 'localhost', 'path': '/', 'secure': True}])
@@ -125,15 +271,44 @@ try:
                 page.wait_for_timeout(400)
                 if shots: page.screenshot(path=f"{shots}/{who or 'ospite'}-{path.replace('/', '-')}.png", full_page=True)
                 text = page.inner_text('main')
-                if path == 'home' and (page.locator('main .world-map').count() or 'Esplora il paese' in text):
-                    failures.append(f'{who or "ospite"}: la mappa è ancora nella Home')
                 if expected.lower() not in text.lower():
                     failures.append(f'{who or "ospite"} #{path}: manca «{expected}»')
                 if 'Errore interno' in text or 'Qualcosa è andato storto' in text:
                     failures.append(f'{who or "ospite"} #{path}: messaggio di errore nella pagina')
                 for d in page.query_selector_all('dialog[open]'):
                     page.keyboard.press('Escape')
+                assert page.locator('.mu-launch').count() == 0, f'{who or "ospite"} #{path}: Mù è ancora flottante'
+                if path == 'home':
+                    assert page.locator('main .world-map').count() == 0
+                if path == 'paese':
+                    expect(page.locator('main .world-section')).to_be_hidden()
+                    page.get_by_text('Mappa interattiva del borgo', exact=True).click()
+                    expect(page.locator('main .world-mobile-route')).to_be_visible()
+                    page.set_viewport_size({'width': 1280, 'height': 844})
+                    expect(page.locator('main .world-map')).to_be_visible()
+                if path == 'home' and who:
+                    page.locator('.world-menu-launch').click()
+                    menu = page.locator('#world-menu[open]')
+                    menu.get_by_text('Altro', exact=True).click()
+                    tip = menu.locator('.mascot p')
+                    first = tip.inner_text()
+                    menu.get_by_role('button', name='Prossimo consiglio').press('Enter')
+                    assert tip.inner_text() != first, 'Il prossimo consiglio deve essere raggiungibile da tastiera'
+                    page.keyboard.press('Escape')
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
+            ctx.close()
+        for who in (None, 'socio', 'referente'):
+            ctx = browser.new_context(service_workers='block')
+            if who:
+                ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens[who], 'domain': 'localhost', 'path': '/', 'secure': True}])
+            # Parti con gli inviti facoltativi già rimandati. L'uscita automatica si prova a parte.
+            ctx.add_init_script(f"""localStorage.setItem('cca-autoout-later', Date.now());
+                localStorage.setItem('cca-greeting-dismiss-{who}',
+                    new Intl.DateTimeFormat('sv-SE', {{timeZone:'Europe/Rome'}}).format(new Date()));""")
+            ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
+            check_chrome(ctx.new_page(), who)
+            if who in (None, 'socio'):
+                check_discovery(ctx.new_page(), who == 'socio')
             ctx.close()
         # Uscita registrata in automatico: pop-up all'apertura del sito, «Va bene così» lo chiude e non torna
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
@@ -151,40 +326,30 @@ try:
         except Exception:
             failures.append('uscita automatica: ancora in sospeso dopo la conferma: ' + page.inner_text('main')[:300])
         ctx.close()
-        # «Chi apre la sede»: si compila il modulo, la fascia compare nell'elenco e, senza nome, nella vetrina pubblica
-        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
-        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
-        page = ctx.new_page()
-        page.goto(f'{BASE}/#disponibilita')
-        page.wait_for_selector('form[data-form="disp-add"]', timeout=15000)
-        page.click('form[data-form="disp-add"] button')
-        try:
-            page.wait_for_function("document.querySelector('main')?.innerText.includes('Socio Prova')", timeout=10000)
-        except Exception:
-            failures.append('chi apre la sede: la disponibilità non compare dopo il salvataggio: ' + page.inner_text('main')[:300])
-        ctx.close()
-        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
-        page = ctx.new_page()
-        page.goto(f'{BASE}/#home')
-        page.wait_for_function("document.querySelector('.opening-plan')", timeout=15000)
-        plan = page.inner_text('.opening-plan')
-        if '16:00' not in plan or 'Socio Prova' in page.inner_text('main'):
-            failures.append('vetrina: orari reali mancanti o nome visibile: ' + plan[:200])
-        page.goto(f'{BASE}/#paese')
-        summary = page.get_by_text('Mappa interattiva del borgo', exact=True)
-        expect(summary).to_be_visible()
-        expect(page.locator('main .world-map')).to_be_hidden()
-        summary.click()
-        expect(page.locator('main .world-mobile-route')).to_be_visible()
-        page.set_viewport_size({'width': 1280, 'height': 844})
-        expect(page.locator('main .world-map')).to_be_visible()
-        ctx.close()
         ctx = browser.new_context(service_workers='block', reduced_motion='reduce')
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['missioni'], 'domain': 'localhost', 'path': '/', 'secure': True}])
         ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
         organizer = p.request.new_context(extra_http_headers={'Cookie': f'__Host-cca_session={tokens["referente"]}'})
         check_missions(ctx.new_page(), organizer)
         organizer.dispose()
+        ctx.close()
+        # Gli orari inseriti da un altro fuso restano in ora italiana nella vetrina pubblica.
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, timezone_id='America/Santo_Domingo')
+        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        page = ctx.new_page()
+        page.goto(f'{BASE}/#disponibilita')
+        page.locator('form[data-form="disp-add"]').get_by_role('button', name='Aggiungi').click()
+        expect(page.get_by_text('16:00–20:00', exact=True)).to_be_visible()
+        assert 'Socio Prova' in page.inner_text('main')
+        ctx.close()
+
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844})
+        page = ctx.new_page()
+        page.goto(f'{BASE}/#scopri')
+        page.get_by_text('Altro su Cca Siemmu', exact=True).click()
+        page.get_by_text('Orari dei prossimi giorni', exact=True).filter(visible=True).click()
+        expect(page.locator('.opening-plan')).to_contain_text('16:00–20:00')
+        assert 'Socio Prova' not in page.inner_text('main')
         ctx.close()
         browser.close()
 finally:

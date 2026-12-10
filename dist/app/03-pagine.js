@@ -39,10 +39,10 @@ const worldPlaceInfo={
  piazza:{intro:'Porta un’idea e partecipa alle scelte.',features:['pubblicare una proposta per lo spazio.','leggere le idee delle altre persone.','votare le proposte aperte.'],actions:[['Proposte e voti','proposte']]}
 };
 function worldLinks(explain=false){return worldPlaces.map(([id,name,desc,route],i)=>`<a class="world-place-card" href="#${route}" data-world-place="${id}" ${explain?'data-world-preview aria-haspopup="dialog"':''}><span class="world-place-number">${i+1}</span><img src="art/edifici/${id}.svg" width="64" height="64" alt=""><span><strong>${name}</strong><small>${desc}</small></span></a>`).join('');}
-function worldMap(){
- const last=worldPlaces.find(p=>p[0]===pref.get('world-place-'+(S.me?.id||'guest'),''));
- const key=Object.hasOwn(animals,S.me?.avatarSpecies)?S.me.avatarSpecies:'mucca';
- return section('Esplora il paese',`<div class="world-section"><p class="section-intro">Scegli un luogo per scoprire cosa puoi fare.</p><div class="world-map"><img class="scenery-day" src="art/paesaggi/borgo-v2-giorno.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="Mappa di Cca Siemmu, tra borghi, boschi e pareti calcaree"><img class="scenery-night" src="art/paesaggi/borgo-v2-notte.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="La mappa del paese di notte">${worldPlaces.map(([id,name,desc,route,x,y],i)=>`<button type="button" class="world-pin" data-world-place="${id}" style="left:${x}%;top:${y}%" aria-haspopup="dialog" aria-label="${name}: ${desc}. Scopri cosa puoi fare"><span>${i+1}</span><strong>${name}<small>${desc}</small></strong></button>`).join('')}<img class="world-player" style="left:${last?last[4]:49}%;top:${last?last[5]+6:68}%" src="art/micro/${key}.svg" width="48" height="48" alt="Il tuo minisprite sulla mappa"></div><div class="world-mobile-route">${worldLinks(true)}</div><div class="world-map-tools"><label class="world-walk-option"><input type="checkbox" data-world-walk ${pref.get('world-walk','false')==='true'?'checked':''}> Anima il minisprite</label><button type="button" class="secondary" data-world-menu>Menu rapido</button><a class="text-link" href="#paese">U paisi crisci →</a></div></div>`);
+function worldMap(member=S.me){
+ const last=worldPlaces.find(p=>p[0]===pref.get('world-place-'+(member?.id||'guest'),''));
+ const key=Object.hasOwn(animals,member?.avatarSpecies)?member.avatarSpecies:'mucca';
+ return `<div class="world-section"><p class="section-intro">Scegli un luogo per scoprire cosa puoi fare.</p><div class="world-map"><img class="scenery-day" src="art/paesaggi/borgo-v2-giorno.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="Mappa di Cca Siemmu, tra borghi, boschi e pareti calcaree"><img class="scenery-night" src="art/paesaggi/borgo-v2-notte.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="La mappa del paese di notte">${worldPlaces.map(([id,name,desc,route,x,y],i)=>`<button type="button" class="world-pin" data-world-place="${id}" style="left:${x}%;top:${y}%" aria-haspopup="dialog" aria-label="${name}: ${desc}. Scopri cosa puoi fare"><span>${i+1}</span><strong>${name}<small>${desc}</small></strong></button>`).join('')}<img class="world-player" style="left:${last?last[4]:49}%;top:${last?last[5]+6:68}%" src="art/micro/${key}.svg" width="48" height="48" alt="Il tuo minisprite sulla mappa"></div><div class="world-mobile-route">${worldLinks(true)}</div><div class="world-map-tools"><label class="world-walk-option"><input type="checkbox" data-world-walk ${pref.get('world-walk','false')==='true'?'checked':''}> Anima il minisprite</label><button type="button" class="secondary" data-world-menu>Menu rapido</button></div></div>`;
 }
 function openWorldPlace(id){
  const place=worldPlaces.find(p=>p[0]===id),info=worldPlaceInfo[id];if(!place||!info)return;
@@ -163,7 +163,7 @@ async function achievementBoard(){
 }
 async function home(){
  const [st,community,details,acts]=await Promise.all([getStatus(),api('/community').catch(()=>null),visitInfo(),api('/activities').catch(()=>({activities:[]}))]);
- return homeIntro(section('Quando siamo aperti',openingCard(st)))+worldMap()+monthlyGoal(community?.monthlyGoal)+await achievementBoard()+firstVisit(st,details,nextActivity(acts.activities))+
+ return homeIntro(section('Quando siamo aperti',openingCard(st)))+link('U paisi crisci · Il borgo e i suoi progressi','paese')+monthlyGoal(community?.monthlyGoal)+await achievementBoard()+firstVisit(st,details,nextActivity(acts.activities))+
    section('Come funziona',grid([
    card('<h3>Vieni in sede</h3><p>Ingresso e uscita vengono registrati dai referenti: così sappiamo quante ore lo spazio resta vivo.</p>'),
    card('<h3>Partecipa</h3><p>Prenota le attività del calendario e dai una mano con le missioni: ogni impegno verificato vale XP e Tumazzi.</p>'),
@@ -175,7 +175,7 @@ function homeShortcuts(){
   ['Prenota un’attività','calendario'],['Missioni','missioni'],['A Putìa','putia'],
   ['Banca del tempo','banca'],['Proposte e voti','proposte'],['Assemblea e decisioni','assemblea'],
   ['Trofei','trofei'],['Diario Youthpass','profilo/diario'],['Interessi e avatar','profilo'],
-  ['Statistiche personali','presenze'],['Orari e sede','spazio']
+  ['Statistiche personali','presenze'],['Orari e sede','spazio'],['U paisi crisci','paese']
  ];
  const staff=[
   ['Prenotazioni e presenze agli eventi','referenti/attivita'],
@@ -205,7 +205,7 @@ async function homeMember(){
  return homeIntro()+(S.autoOut?card('<h3>Uscita registrata in automatico</h3>'+autoOutForm(S.autoOut)):'')+(S.pushSilent?card('<h3>Le notifiche non ti arrivano?</h3><p>Abbiamo provato a mandartene alcune, ma il telefono non risulta averle mostrate. Controlla che non siano silenziate o in «Non disturbare», oppure riattivale.</p>'+link('Apri le impostazioni','#impostazioni')):'')+presenceCta(pres)+await pushNudge()+await aulaCard(false)+(window.CCAJoy?.homePanel()||'')+
  `<div class="grid stats home-stats" aria-label="Personaggio, Tumazzi, orari e partecipazione settimanale">${card(profileChip()+`<a class="profile-wallet" href="#putia" aria-label="${tumazzi(S.totals.cheese)} · apri A Putìa">${pixelIcon(cheese)}<span>Tumazzi</span><strong>${S.totals.cheese}</strong></a>`,'profile-stat')}
  ${openingCard(st)}${streakPanel(streak)}</div>`+
- worldMap()+monthlyGoal(community?.monthlyGoal)+homeShortcuts()+extra+await dailyWheelPanel()+await achievementBoard()+
+ monthlyGoal(community?.monthlyGoal)+homeShortcuts()+extra+await dailyWheelPanel()+await achievementBoard()+
  (progress.firstVisitCompleted?'':firstVisit(st,details,nextActivity(acts.activities)))+
  section('Scambia tempo e competenze',timeBankCard())+
  section('Prossime attività',upcoming.length?grid(upcoming.map(a=>card(`<h3>${esc(a.name)}</h3><p>${activityDate(a.starts_at)}</p><p>${a.access_mode==='open'?'Accesso libero':a.available>0?`${a.available} posti liberi`:'Posti esauriti'}</p>${booked.has(a.id)?badge(statusText[booked.get(a.id)]):''}${activityDescription(a)}`)),'three')+link('Tutto il calendario','calendario'):card('<p>Non ci sono attività in calendario.</p>'))+mu('home',{streak});

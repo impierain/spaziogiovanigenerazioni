@@ -6,12 +6,13 @@ import assert from 'node:assert/strict';
 const source=(await import('node:fs')).readdirSync(new URL('../dist/app/',import.meta.url)).sort().map(f=>readFileSync(new URL('../dist/app/'+f,import.meta.url),'utf8')).join('\n');
 const code=source.slice(source.indexOf('const tvTips='),source.indexOf('// La TV è 16:9:'));
 const escaping=source.slice(source.indexOf('const esc=value'),source.indexOf('const S='));
-async function renderTV({activities=[],failed=false,metrics=[],status={open:true},qr=true}={}){
+const schedule=source.slice(source.indexOf('const slotsText='),source.indexOf('function memberOpening('));
+async function renderTV({activities=[],failed=false,status={open:true},qr=true}={}){
  const context={Date,Intl,Math,Number,navigator:{},location:{origin:'https://cca.test',host:'cca.test'},window:{qrcode:qr},pref:{get:()=>9},
-  getStatus:async()=>status,getCommunity:async()=>metrics,api:async()=>{if(failed)throw Error('offline');return {activities};},loadQr:async()=>{},
-  villageCount:()=>0,villageScene:()=>'<div class="village"></div>',activityDate:time=>`<time>${time}</time>`,
+  getStatus:async()=>status,api:async()=>{if(failed)throw Error('offline');return {activities};},loadQr:async()=>{},
+  activityDate:time=>`<time>${time}</time>`,
   pixelIcon:()=>'',shapes:{},cowMascot:()=>'<div class="mascot"></div>',btn:()=>'',qrSvg:url=>`<div class="qr-box">${url}</div>`};
- return runInNewContext(escaping+code+';tvPage()',context);
+ return runInNewContext(escaping+schedule+code+';tvPage()',context);
 }
 const activity=(name,delta,extra={})=>({name,starts_at:Date.now()/1000+delta,description:'Descrizione <sicura>',access_mode:'booking',available:0,...extra});
 
@@ -34,9 +35,9 @@ test('Uno o due appuntamenti mostrano la descrizione senza interazione',async()=
 });
 test('Calendario vuoto e dati indisponibili hanno messaggi distinti',async()=>{
  assert.match(await renderTV(),/Presto altri appuntamenti/);
- const offline=await renderTV({failed:true,status:null,metrics:null,qr:false});
+ const offline=await renderTV({failed:true,status:null,qr:false});
  assert.match(offline,/calendario non è disponibile/);
  assert.match(offline,/Stato non disponibile/);
- assert.match(offline,/progressi del borgo torneranno visibili/);
- assert.doesNotMatch(offline,/Chiuso al momento|0 \/ 12 trasformazioni|qr-box/);
+ assert.match(offline,/Gli orari dei prossimi giorni non sono disponibili/);
+ assert.doesNotMatch(offline,/Chiuso al momento|qr-box/);
 });

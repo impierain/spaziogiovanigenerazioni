@@ -110,7 +110,7 @@ async function missioni(){
   <details class="disclosure mission-group"><summary>Imprese di squadra</summary>${await teamPanel()}</details>
   <details class="disclosure mission-group"><summary>Come funzionano XP e Tumazzi</summary>
    <p>I premi arrivano dopo la verifica. Puoi ottenere fino a ${tumazzi(WEEKLY_CHEESE)} ogni settimana dalle missioni ripetibili. Gli XP restano nel profilo.</p>
-   <p>Alla convalida c’è il 15% di probabilità di ricevere altri XP, pari al premio base fino a un massimo di 50. Il bonus non si cumula con Ruota e Fagotto.</p>
+   <p>Alla convalida c’è il 15% di probabilità di ricevere altri XP, pari al premio base fino a un massimo di 50. Il bonus non si cumula con altri moltiplicatori.</p>
   </details>
  </div>`;
 }

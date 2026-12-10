@@ -63,7 +63,7 @@ for(const id of ['c','d','e','f']){
  query("INSERT INTO members(id,email,pseudonym,status) VALUES(?,?,?,'approved')",[id,id+'@example.test',id]);
  const {token,hash}=await newToken();query('INSERT INTO sessions(token_hash,member_id,expires_at) VALUES(?,?,unixepoch()+1800)',[hash,id]);sessions[id]=token;
 }
-assert.equal((await request('/my/daily-wheel',null,'POST',{})).status,401);
+assert.equal((await request('/my/daily-wheel',null,'POST',{})).status,404);
 assert.equal((await request('/team-quests','a','POST',{})).status,403);
 const draft={title:'Cortile in squadra',description:'Lavoro reale verificato in sede.',needed:4,xp:40,badge:'Mastri d’Ascia'};
 const created=await request('/team-quests','b','POST',draft);assert.equal(created.status,201);const quest=(await created.json()).id;
@@ -83,10 +83,9 @@ assert.equal(query("SELECT COUNT(*) AS n,SUM(xp) AS total FROM bonus_xp WHERE so
 assert.equal(query("SELECT SUM(xp) AS n FROM bonus_xp WHERE source='team' AND ref=?",[quest],'first').n,160);
 assert.equal(query('SELECT COUNT(*) AS n FROM team_badges WHERE quest_id=?',[quest],'first').n,4);
 const secret=await (await request('/team-quests','a')).json();assert.equal(secret.roster.length,0);assert.equal(secret.badges.length,1);
-const wheel=await Promise.all([request('/my/daily-wheel','b','POST',{}),request('/my/daily-wheel','b','POST',{})]);
-const prizes=await Promise.all(wheel.map(r=>r.json()));assert.equal(prizes[0].prize.kind,prizes[1].prize.kind);
-assert.equal(query('SELECT COUNT(*) AS n FROM daily_wheel WHERE member_id=?',['b'],'first').n,1);
-const bxp=query("SELECT COALESCE(SUM(xp),0) AS n FROM bonus_xp WHERE member_id='b' AND source='wheel'",[],'first').n;assert.equal(bxp,prizes[0].prize.kind==='xp'?5:0);
+assert.equal((await request('/my/daily-wheel','b')).status,404);
+assert.equal((await request('/my/daily-wheel','b','POST',{})).status,404);
+assert.equal(query('SELECT COUNT(*) AS n FROM daily_wheel',[],'first').n,0);
 const {romeDay,romeDayStart}=await import(pathToFileURL(join(root,'src/lib/time.mjs')));
 const today=romeDay(Date.now()),end=romeDayStart(Date.parse(today+'T12:00:00Z')+86400000);
 query("INSERT INTO daily_wheel(member_id,day,kind,expires_at) VALUES(?,?,'boost',?)",['a',today,end]);
@@ -102,4 +101,4 @@ assert.equal(query("SELECT xp FROM member_totals WHERE member_id='a'",[],'first'
 const self=(await (await request('/team-quests','b','POST',{...draft,needed:2})).json()).id;
 await request('/team-quests/'+self+'/join','b','POST',{});await request('/team-quests/'+self+'/join','a','POST',{});
 assert.equal((await request('/team-quests/'+self+'/complete','b','POST',{verified:true})).status,409);
-console.log('OK: soglia atomica, quinto iscritto escluso, ritiri, convalida unica, 4 premi/trofei, privacy roster, giro unico, boost limitato a 50 XP e auto-convalida vietata.');
+console.log('OK: soglia atomica, ritiri, convalida unica, premi e privacy del roster. Ruota ritirata, bonus già assegnati limitati a 50 XP.');

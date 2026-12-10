@@ -98,7 +98,7 @@ async function cartello(kind){
  const [{code}]=[await api('/checkin-code'),await loadQr()];
  return `<div class="poster"><span class="eyebrow">CAMMARATA + SAN GIOVANNI GEMINI</span><h1>CCA SIEMMU</h1><p class="poster-lead">Sei entratə o uscitə? Inquadra il QR.</p>${qrSvg(checkinUrl(code),'QR code per registrare ingresso e uscita')}<ol><li>Apri la fotocamera del telefono e inquadra il QR.</li><li>Accedi, se non l’hai già fatto.</li><li>Il sito segna il tuo ingresso. Quando esci, inquadralo di nuovo.</li></ol><p>E boni siemmu · Spazio Giovani Generazioni</p></div><p class="no-print">${btn('Stampa','print')} ${link('Torna alle presenze','referenti/presenze')}</p>`;
 }
-const tvTips=['Prenota un posto dal calendario: ti aspettiamo!','Apri una missione per vedere i dettagli.','Hai un’idea per lo spazio? Scrivila nelle Proposte e fai votare il gruppo.','Un’ora del tuo tempo vale un’ora di un altro socio: guarda la Banca del tempo.','Inquadra il QR all’ingresso per segnare la tua presenza.','Ogni presenza fa crescere il paese. Grazie di esserci!'];
+const tvTips=['Prenota un posto dal calendario: ti aspettiamo!','Apri una missione per vedere i dettagli.','Hai un’idea per lo spazio? Scrivila nelle Proposte e fai votare il gruppo.','Un’ora del tuo tempo vale un’ora di un altro socio: guarda la Banca del tempo.','Inquadra il QR all’ingresso per segnare la tua presenza.','Scopri le prossime aperture prima di venire in sede.'];
 const tvTime=()=>new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'}).format(new Date());
 const tvDate=()=>new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',weekday:'long',day:'numeric',month:'long'}).format(new Date());
 // La bacheca TV non richiede tocchi: mostra soltanto informazioni pubbliche.
@@ -108,22 +108,21 @@ function tvActivity(a,withDescription){
  return `<li><strong>${esc(a.name)}</strong><div class="tv-activity-date">${activityDate(a.starts_at)}</div>${withDescription&&a.description?`<p class="tv-activity-description">${esc(a.description)}</p>`:''}<div class="tv-activity-access">${esc(access)}</div></li>`;
 }
 async function tvPage(){
- const [st,metrics,acts]=await Promise.all([getStatus(),getCommunity(),api('/activities').catch(()=>({activities:[],unavailable:true})),loadQr().catch(()=>{})]);
+ const [st,acts]=await Promise.all([getStatus(),api('/activities').catch(()=>({activities:[],unavailable:true})),loadQr().catch(()=>{})]);
  const next=acts.activities.filter(a=>a.starts_at>Date.now()/1000-3600).sort((a,b)=>a.starts_at-b.starts_at).slice(0,3);
- const reached=villageCount(metrics);
  const tip=st?.open&&Math.floor(Date.now()/60000)%3===0?'Siamo aperti: entra, ti aspettiamo!':tvTips[Math.floor(Date.now()/60000)%tvTips.length];
  try{navigator.wakeLock?.request('screen').catch(()=>{});}catch{}
  const z=tvZoom(pref.get('tvzoom',1));
  return `<div class="tv-frame"><div class="tv-screen" style="--tvz:${z}">
  <div class="tv-tools no-print" aria-label="Impostazioni della schermata TV">${btn('A−','tvzoom','down',{secondary:true})}${btn('A+','tvzoom','up',{secondary:true})}${btn('Tema','theme','',{secondary:true})}</div>
  <header class="tv-top"><div class="tv-brand"><img src="icon.svg" alt=""><div>CCA SIEMMU<small>e boni siemmu · Spazio Giovani Generazioni</small></div></div>
- <div class="tv-opening"><div class="tv-live ${st?.open?'live-on':'live-off'}"><span class="live-dot" aria-hidden="true"></span>${st?st.open?'Aperto ora':'Chiuso al momento':'Stato non disponibile'}</div><p class="tv-hours"><strong>${esc(st?.hours||'16:00–20:00')}</strong><span>${esc(st?.days||'Da mercoledì a domenica · novembre 2026')}</span></p></div>
+ <div class="tv-opening"><div class="tv-live ${st?.open?'live-on':'live-off'}"><span class="live-dot" aria-hidden="true"></span>${typeof st?.open==='boolean'?st.open?'Aperto ora':'Chiuso al momento':'Stato non disponibile'}</div><p class="tv-hours"><span>Orari di oggi</span><strong>${esc(todayHours(st?.plan))}</strong></p></div>
  <div class="tv-clock"><strong id="tv-time">${tvTime()}</strong><span id="tv-date">${esc(tvDate())}</span></div></header>
  <div class="tv-main"><section class="tv-left tv-panel" aria-labelledby="tv-activities-title"><h2 id="tv-activities-title">Prossime attività</h2>
  ${next.length?`<ul class="tv-acts" data-count="${next.length}">${next.map(a=>tvActivity(a,next.length<3)).join('')}</ul>`:`<div class="tv-empty">${pixelIcon(shapes.calendario)}<p>${acts.unavailable?'Il calendario non è disponibile al momento.':'Presto altri appuntamenti da vivere insieme.'}</p><span>Inquadra il QR per consultare il sito.</span></div>`}
  <p class="tv-calendar-note">Il calendario completo è sul tuo telefono.</p></section>
- <section class="tv-right tv-panel" aria-labelledby="tv-village-title"><div class="tv-village-heading"><h2 id="tv-village-title">U paisi crisci</h2><span>${metrics?`${reached} / 12 trasformazioni`:'Il nostro borgo'}</span></div>
- ${villageScene(metrics)}<p class="tv-village">${metrics?'Persone, luci, attività e verde: il borgo cresce con ciò che facciamo insieme.':'I progressi del borgo torneranno visibili al prossimo aggiornamento.'}</p></section></div>
+ <section class="tv-right tv-panel" aria-labelledby="tv-opening-title"><h2 id="tv-opening-title">Orari dei prossimi 7 giorni</h2>
+ ${nextHours(st?.plan)}</section></div>
  <footer class="tv-foot"><aside class="tv-tip">${cowMascot('curioso',tip)}<span class="tv-territory">Cammarata + San Giovanni Gemini</span></aside>
  <div class="tv-join">${window.qrcode?qrSvg(location.origin+'/#home','QR code per aprire Cca Siemmu'):''}<div><strong>Entra nella nostra piazza</strong><p>Inquadra e scopri attività, missioni e idee.</p><span>${esc(location.host)}</span></div></div></footer>
  </div></div>`;
@@ -135,7 +134,7 @@ setInterval(()=>{if(location.hash!=='#tv'||document.hidden)return;const t=docume
 setInterval(()=>{if(location.hash==='#tv'&&!document.hidden)render();},60000);
 
 /* ---- router ---- */
-const redirects={benvenuto:'accedi',formaggi:'putia',tumazzi:'putia',vasceddi:'missioni',paisi:'home',condividi:'profilo'};
+const redirects={benvenuto:'accedi',formaggi:'putia',tumazzi:'putia',vasceddi:'missioni',paisi:'home',paese:'scopri',condividi:'profilo'};
 let renderId=0;
 const routeTrail=[location.hash||'#scopri'];
 let goingBack=false;
@@ -152,7 +151,7 @@ async function render(focus=false){
  if(S.me&&!discovery)checkLevelUp();
  document.body.classList.toggle('tv',page==='tv');
  document.body.classList.toggle('discovery',discovery);
- const known=['scopri','comunita','assemblea','trofei','mercato','putia','banca','proposte','paese','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita'];
+ const known=['scopri','comunita','assemblea','trofei','mercato','putia','banca','proposte','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita'];
  const active=known.includes(page)?page:'';
  renderChrome(active);
  await recordAppDay();
@@ -172,7 +171,6 @@ async function render(focus=false){
   else if(page==='impostazioni')html=await impostazioni();
   else if(page==='notifiche')html=await notifiche();
   else if(page==='spazio')html=await spazio();
-  else if(page==='paese')html=await paese();
   else if(page==='comunita')html=await comunita();
   else if(page==='assemblea')html=await assemblea();
   else if(page==='trofei')html=await trofei();

@@ -40,8 +40,6 @@ const routes = [
  ['POST','/api/my/assignments','member',assignments.take],
  ['POST','/api/my/assignments/:id/finish','member',assignments.finish],
  ['POST','/api/my/assignments/:id/abandon','member',assignments.abandon],
- ['GET','/api/my/daily-wheel','member',adventures.daily],
- ['POST','/api/my/daily-wheel','member',adventures.spin],
  ['GET','/api/team-quests','member',adventures.teams],
  ['POST','/api/team-quests','organizer',adventures.createTeam],
  ['POST','/api/team-quests/:id/join','member',adventures.join],

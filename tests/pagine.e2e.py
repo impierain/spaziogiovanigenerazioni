@@ -2,8 +2,10 @@
 Apre le pagine principali come socio e come referente e fallisce se compare un errore JavaScript
 o se manca il contenuto atteso. Uso: python3 tests/pagine.e2e.py (serve `pip install playwright` + `playwright install chromium`)."""
 import hashlib, os, re, secrets, signal, subprocess, sys, time, urllib.request
+from datetime import datetime, timedelta
 from playwright.sync_api import expect, sync_playwright
 from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.environ.get('E2E_STATE', '/tmp/cca-e2e-state')
@@ -111,9 +113,13 @@ def check_discovery(page, member):
     ]
     address = 'Corso Francesco Crispi 34, San Giovanni Gemini'
     status = {'open': True, 'count': 8}
+    today = datetime.now(ZoneInfo('Europe/Rome')).date()
+    days = [{'date': (today + timedelta(days=offset)).isoformat(),
+             'slots': [{'from': '16:00', 'to': '20:00'}] if offset in (0, 7) else []}
+            for offset in range(14)]
     page.route('**/api/activities', lambda route: route.fulfill(json={'activities': events}))
     page.route('**/api/status', lambda route: route.fulfill(json=status))
-    page.route('**/api/orari', lambda route: route.fulfill(json={'days': [{'weekday': 0, 'slots': [{'from': '16:00', 'to': '20:00'}]}]}))
+    page.route('**/api/orari', lambda route: route.fulfill(json={'days': days}))
     page.route('**/api/space/visit', lambda route: route.fulfill(json={'visit': {'address': address}}))
     page.set_viewport_size({'width': 320, 'height': 844})
     page.clock.install()
@@ -121,7 +127,12 @@ def check_discovery(page, member):
     venue = page.get_by_role('region', name='Oggi in sede')
     venue.wait_for()
     assert 'Aperto ora' in venue.inner_text() and 'persone dentro' not in venue.inner_text()
-    assert '16:00–20:00' in venue.inner_text()
+    expect(venue.locator('[data-opening-today]')).to_have_text('16:00–20:00')
+    week = venue.get_by_role('region', name='Orari dei prossimi 7 giorni')
+    expect(week).to_be_visible()
+    expect(week.get_by_role('listitem')).to_have_count(7)
+    assert week.locator('time').evaluate_all("dates => dates.map(date => date.dateTime)") == [day['date'] for day in days[1:8]]
+    expect(week.get_by_role('listitem').last).to_contain_text('16:00–20:00')
     directions = venue.get_by_role('link', name='Indicazioni per la sede').get_attribute('href')
     assert parse_qs(urlparse(directions).query)['destination'] == [address]
     feed = page.get_by_role('region', name='Prossimi eventi pubblici')
@@ -139,8 +150,10 @@ def check_discovery(page, member):
     if shots and not member:
         page.screenshot(path=os.path.join(shots, 'scopri-eventi.png'), full_page=True)
     status['open'] = False
+    days[1]['slots'] = [{'from': '15:30', 'to': '18:30'}]
     page.clock.fast_forward(31_000)
     venue.get_by_text('Chiuso al momento').wait_for()
+    expect(week.get_by_role('listitem').first).to_contain_text('15:30–18:30')
     status['open'] = True
     page.clock.fast_forward(31_000)
     venue.get_by_text('Aperto ora', exact=True).wait_for()
@@ -260,7 +273,9 @@ try:
         public = p.request.new_context()
         assert public.get(f'{BASE}/api/achievement-board').status == 404
         public.dispose()
-        for who, pages in (('socio', member_pages), ('referente', organizer_pages), (None, {'home': 'CCA SIEMMU', 'calendario': 'Serata giochi', 'paese': 'U paisi crisci'})):
+        for who, pages in (('socio', member_pages), ('referente', organizer_pages),
+                           (None, {'home': 'CCA SIEMMU', 'calendario': 'Serata giochi', 'spazio': 'Lo spazio',
+                                   'paese': 'CCA SIEMMU', 'tv': 'Orari dei prossimi 7 giorni'})):
             ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
             if who:
                 ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens[who], 'domain': 'localhost', 'path': '/', 'secure': True}])
@@ -281,15 +296,10 @@ try:
                     page.keyboard.press('Escape')
                 assert page.locator('.mu-launch, .world-menu-launch, #world-menu, [data-world-menu]').count() == 0
                 assert page.get_by_role('button', name='Menu rapido', exact=True).count() == 0
-                assert not re.search('bacheca dei traguardi|bacheca pubblica', text, re.I)
-                if path == 'home':
-                    assert page.locator('main .world-map').count() == 0
+                assert not re.search('bacheca dei traguardi|bacheca pubblica|ruota del giorno|u paisi crisci', text, re.I)
+                assert page.locator('main .world-map, main a[href="#paese"], main [data-action="spin-wheel"]').count() == 0
                 if path == 'paese':
-                    expect(page.locator('main .world-section')).to_be_hidden()
-                    page.get_by_text('Mappa interattiva del borgo', exact=True).click()
-                    expect(page.locator('main .world-mobile-route')).to_be_visible()
-                    page.set_viewport_size({'width': 1280, 'height': 844})
-                    expect(page.locator('main .world-map')).to_be_visible()
+                    assert page.url == f'{BASE}/#scopri'
             failures += [f'{who or "ospite"}: errore JavaScript: {e}' for e in errors]
             ctx.close()
         for who in (None, 'socio', 'referente'):
@@ -357,9 +367,7 @@ try:
         ctx = browser.new_context(viewport={'width': 390, 'height': 844})
         page = ctx.new_page()
         page.goto(f'{BASE}/#scopri')
-        page.get_by_text('Altro su Cca Siemmu', exact=True).click()
-        page.get_by_text('Orari dei prossimi giorni', exact=True).filter(visible=True).click()
-        expect(page.locator('.opening-plan')).to_contain_text('16:00–20:00')
+        expect(page.get_by_role('region', name='Orari dei prossimi 7 giorni')).to_contain_text('16:00–20:00')
         assert 'Socio Prova' not in page.inner_text('main')
         ctx.close()
         browser.close()

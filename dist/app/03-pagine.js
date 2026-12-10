@@ -25,9 +25,13 @@ function discoveryVenue(status,address){
   <div class="discover-venue-heading"><h2 id="discover-today">Oggi in sede</h2>
    <div id="live" class="discover-live" data-public-status role="status">${liveLine(status,{publicView:true})||'Stato della sede non disponibile'}</div></div>
   <dl class="discover-facts">
-   <div><dt>Orari di oggi</dt><dd>${esc(hours)}</dd></div>
+   <div><dt>Orari di oggi</dt><dd data-opening-today>${esc(hours)}</dd></div>
    <div><dt>Dove siamo</dt><dd>${esc(address)}</dd></div>
   </dl>
+  <section class="discover-week" aria-labelledby="discover-week-title">
+   <h3 id="discover-week-title">Orari dei prossimi 7 giorni</h3>
+   <div data-opening-plan>${nextHours(status?.plan)}</div>
+  </section>
   <p>Se sei socio, registra la tua presenza in sede con il QR all’ingresso o con il tag NFC.</p>
   <div class="discover-actions"><a class="btn" href="${directions}">Indicazioni per la sede</a><a href="#spazio/accesso">Come fare il check-in</a></div>
  </section>`;
@@ -69,73 +73,6 @@ function discoveryFeed(activities,address){
  </section>`;
 }
 
-const worldPlaces=[
- ['casa','Casa','Profilo personale','profilo',9.5,61],
- ['sede','Sede della gilda','Orari e sede','spazio',51,57],
- ['municipio','Municipio','Comunità','comunita',78,40],
- ['mercato','Mercato','Putìa e banca del tempo','mercato',38,69],
- ['castello','Castello','Trofei e statistiche','trofei',23,30],
- ['albero','Albero della piazza','Missioni','missioni',44,66],
- ['riserva','Riserva naturale','Diario Youthpass','profilo/diario',80,85],
- ['antenne','Antenne del monte','Assemblea e decisioni','assemblea',59,10],
- ['piazza','Piazza e 4 Canti','Proposte e voti','proposte',76,47]
-];
-const worldPlaceInfo={
- casa:{intro:'Il tuo personaggio e il tuo percorso nello spazio.',features:['personalizzare avatar, colore e interessi.','consultare livello, XP e preferenze.','gestire il tuo account.'],actions:[['Apri il profilo','profilo']]},
- sede:{intro:'Tutto quello che serve per organizzare la tua visita.',features:['consultare gli orari di apertura.','trovare sede, contatti e modalità di accesso.','informarti sull’accessibilità dello spazio.'],actions:[['Orari e sede','spazio'],['Calendario','calendario']]},
- municipio:{intro:'Partecipa alla vita della comunità di Cca Siemmu.',features:['seguire l’obiettivo comune del mese.','accedere a scambi, assemblee e proposte.','guardare come cresce il paese.'],actions:[['Apri la Comunità','comunita']]},
- mercato:{intro:'Metti in circolo oggetti, tempo e competenze.',features:['usare i Tumazzi per richiedere ricompense alla Putìa.','offrire una competenza o chiedere una mano nella Banca del tempo.'],actions:[['Apri la Putìa','putia'],['Banca del tempo','banca']]},
- castello:{intro:'Ripercorri i tuoi progressi e scopri i prossimi traguardi.',features:['consultare i trofei ottenuti e quelli da sbloccare.','guardare visite, ore in sede, XP e competenze.'],actions:[['I miei trofei','trofei'],['Le mie statistiche','presenze']]},
- albero:{intro:'Scegli una missione e dai una mano allo spazio.',features:['esplorare le missioni dei diversi percorsi.','prendere in carico una missione e chiedere la verifica.','partecipare alle imprese di squadra.'],actions:[['Scegli una missione','missioni']]},
- riserva:{intro:'Dai un nome a ciò che stai imparando.',features:['annotare esperienze e riflessioni nel Diario Youthpass.','riconoscere e descrivere le competenze che stai sviluppando.'],actions:[['Apri il Diario Youthpass','profilo/diario']]},
- antenne:{intro:'Preparati all’assemblea e segui le decisioni del gruppo.',features:['leggere convocazione e ordine del giorno.','consultare le decisioni condivise.'],actions:[['Assemblea e decisioni','assemblea']]},
- piazza:{intro:'Porta un’idea e partecipa alle scelte.',features:['pubblicare una proposta per lo spazio.','leggere le idee delle altre persone.','votare le proposte aperte.'],actions:[['Proposte e voti','proposte']]}
-};
-function worldLinks(){return worldPlaces.map(([id,name,desc,route],i)=>`<a class="world-place-card" href="#${route}" data-world-place="${id}" data-world-preview aria-haspopup="dialog"><span class="world-place-number">${i+1}</span><img src="art/edifici/${id}.svg" width="64" height="64" alt=""><span><strong>${name}</strong><small>${desc}</small></span></a>`).join('');}
-function worldMap(member=S.me){
- const last=worldPlaces.find(p=>p[0]===pref.get('world-place-'+(member?.id||'guest'),''));
- const key=Object.hasOwn(animals,member?.avatarSpecies)?member.avatarSpecies:'mucca';
- return `<div class="world-section"><p class="section-intro">Scegli un luogo per scoprire cosa puoi fare.</p><div class="world-map"><img class="scenery-day" src="art/paesaggi/borgo-v2-giorno.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="Mappa di Cca Siemmu, tra borghi, boschi e pareti calcaree"><img class="scenery-night" src="art/paesaggi/borgo-v2-notte.webp" loading="lazy" decoding="async" width="1536" height="1024" alt="La mappa del paese di notte">${worldPlaces.map(([id,name,desc,route,x,y],i)=>`<button type="button" class="world-pin" data-world-place="${id}" style="left:${x}%;top:${y}%" aria-haspopup="dialog" aria-label="${name}: ${desc}. Scopri cosa puoi fare"><span>${i+1}</span><strong>${name}<small>${desc}</small></strong></button>`).join('')}<img class="world-player" style="left:${last?last[4]:49}%;top:${last?last[5]+6:68}%" src="art/micro/${key}.svg" width="48" height="48" alt="Il tuo minisprite sulla mappa"></div><div class="world-mobile-route">${worldLinks()}</div><div class="world-map-tools"><label class="world-walk-option"><input type="checkbox" data-world-walk ${pref.get('world-walk','false')==='true'?'checked':''}> Anima il minisprite</label></div></div>`;
-}
-function openWorldPlace(id){
- const place=worldPlaces.find(p=>p[0]===id),info=worldPlaceInfo[id];if(!place||!info)return;
- let dialog=document.getElementById('world-place-info');
- if(!dialog){dialog=document.createElement('dialog');dialog.id='world-place-info';document.body.append(dialog);}
- dialog.setAttribute('aria-labelledby','world-place-title');dialog.setAttribute('aria-describedby','world-place-intro');
- dialog.innerHTML=`<div class="world-info-heading"><img src="art/edifici/${id}.svg" width="64" height="64" alt=""><div><p class="eyebrow">LUOGO ${worldPlaces.indexOf(place)+1} · ${esc(place[2])}</p><h2 id="world-place-title">${esc(place[1])}</h2></div><form method="dialog"><button class="secondary" aria-label="Chiudi informazioni sul luogo">×</button></form></div><p id="world-place-intro">${esc(info.intro)}</p><h3>Qui puoi…</h3><ul class="world-info-features">${info.features.map(text=>`<li>${esc(text)}</li>`).join('')}</ul><div class="world-info-actions">${info.actions.map(([label,route],i)=>`<a class="btn ${i?'secondary':''}" href="#${route}" data-world-enter="${id}">${esc(label)} →</a>`).join('')}</div>`;
- dialog.showModal();
-}
-let worldTravelTimer,worldStepTimer;
-function stopWorldTravel(){clearTimeout(worldTravelTimer);clearInterval(worldStepTimer);}
-document.addEventListener('click',event=>{
- const place=event.target.closest('.world-pin[data-world-place], [data-world-preview]');
- if(place&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){event.preventDefault();openWorldPlace(place.dataset.worldPlace);return;}
- const enter=event.target.closest('[data-world-enter]');
- if(enter&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
-  const destination=worldPlaces.find(p=>p[0]===enter.dataset.worldEnter);
-  if(destination){
-   document.getElementById('world-place-info')?.close();stopWorldTravel();
-   const member=document.body.classList.contains('discovery')?null:S.me;
-   pref.set('world-place-'+(member?.id||'guest'),destination[0]);
-   const map=document.querySelector('.world-map'),player=map?.querySelector('.world-player');
-   if(player&&map.offsetParent!==null&&pref.get('world-walk','false')==='true'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    event.preventDefault();player.classList.add('is-walking');
-    player.style.left=destination[4]+'%';player.style.top=(destination[5]+6)+'%';
-    const species=Object.hasOwn(animals,member?.avatarSpecies)?member.avatarSpecies:'mucca';let frame=0;
-    worldStepTimer=setInterval(()=>{player.src=`art/micro/${species}-passo-${1+(frame++%2)}.svg`;},150);
-    worldTravelTimer=setTimeout(()=>{clearInterval(worldStepTimer);player.src=`art/micro/${species}.svg`;location.hash=enter.hash;},650);
-   }
-  }
- }
- const focus=event.target.closest('[data-village-focus]');if(!focus)return;
- const group=focus.closest('.cozy-growth-panel');if(!group)return;
- group.querySelectorAll('[data-village-focus]').forEach(b=>b.setAttribute('aria-pressed',String(b===focus)));
- group.querySelectorAll('.cozy-village svg').forEach(svg=>{svg.setAttribute('viewBox',(villageFocus[focus.dataset.villageFocus]||[0,0,384,240]).join(' '));svg.setAttribute('preserveAspectRatio','xMidYMid slice');});
- group.querySelector('.cozy-village').scrollIntoView({block:'center',behavior:'instant'});
-});
-document.addEventListener('change',event=>{if(event.target.matches('[data-world-walk]'))pref.set('world-walk',String(event.target.checked));});
-window.addEventListener('hashchange',()=>{stopWorldTravel();document.getElementById('world-place-info')?.close();});
-
 function homeIntro(){
  return `<header class="discover-intro">
   <div><h1>CCA SIEMMU</h1><p>Uno spazio gratuito per studiare, incontrarsi e proporre attività, tra Cammarata e San Giovanni Gemini.</p></div>
@@ -144,15 +81,6 @@ function homeIntro(){
    <img class="discover-night" src="art/paesaggi/borgo-v2-notte.webp" alt="" width="1536" height="1024" decoding="async">
   </div>
  </header>`;
-}
-const wheelArt=`<div class="wheel-stage" aria-hidden="true"><svg class="wheel-disc" viewBox="0 0 64 64" shape-rendering="crispEdges">${window.CCAArt.interfaccia.ruota}</svg><span class="wheel-pointer"><img src="art/interfaccia/indicatore-ruota.svg" width="32" height="32" alt=""></span></div>`;
-const dailyText=p=>p.kind==='xp'?'Hai trovato 5 XP!':p.kind==='boost'?'Moltiplicatore XP ×2 attivo fino a mezzanotte.':'Una curiosità dai Sicani';
-async function dailyWheelPanel(){
- if(!S.me)return '';
- try{
-  const {prize}=await api('/my/daily-wheel');
-  return section('Ruota del giorno',card(wheelArt+(prize?`<h3>${dailyText(prize)}</h3>${prize.curiosity?`<p>${esc(prize.curiosity.text)}</p><a href="${esc(prize.curiosity.source)}" target="_blank" rel="noopener">Leggi la fonte · Italia.it ↗</a>`:''}<p class="muted">Il risultato di oggi è salvato nel tuo account. Riaprire l’app non lo cambia.</p>`:`<h3>Una sorpresa, se ti va</h3><p>Un solo giro al giorno per account, gratuito. Nessun tentativo extra e nessuna penalità se salti un giorno.</p>${btn('Gira la ruota del giorno','spin-wheel')}`)+`<details class="disclosure"><summary>Premi e probabilità</summary><p>Tre esiti equiprobabili (1 su 3): 5 XP, una curiosità storica, oppure XP ×2 sulle missioni individuali convalidate oggi. Il moltiplicatore aggiunge al massimo 50 XP al giorno; non raddoppia Tumazzi, premi della ruota, imprese o altre ricompense. Scade a mezzanotte, ora italiana.</p><p>Gli XP delle attività restano disponibili anche senza girare. Nessun acquisto, premio in denaro o classifica.</p></details>`,'daily-wheel'));
- }catch{return '';}
 }
 const teamStates={forming:'Squadra in formazione',ready:'Impresa attiva',completed:'Impresa completata',cancelled:'Impresa annullata'};
 async function teamPanel(staff=false){
@@ -213,10 +141,8 @@ async function home(){
   ]));
  return `<div class="discover-page">${homeIntro()}${discoveryVenue(status,address)}${discoveryFeed(acts?.activities,address)}
   <details class="disclosure discover-more"><summary>Altro su Cca Siemmu</summary>
-   ${status?.plan?.length?`<details class="disclosure discover-week"><summary>Orari dei prossimi giorni</summary>${planList(status.plan)}</details>`:''}
    <p>Aula studio, laboratori tra pari e idee da portare in assemblea, per chi ha dai 14 ai 30 anni.</p>
    <p><a href="#spazio">Prima visita, accessibilità e contatti</a></p>
-   <p><a href="#paese">U paisi crisci · Il borgo e i suoi progressi</a></p>
    ${about}${monthlyGoal(community?.monthlyGoal)}
   </details>
  </div>`;
@@ -226,7 +152,7 @@ function homeShortcuts(){
   ['Prenota un’attività','calendario'],['Missioni','missioni'],['A Putìa','putia'],
   ['Banca del tempo','banca'],['Proposte e voti','proposte'],['Assemblea e decisioni','assemblea'],
   ['Trofei','trofei'],['Diario Youthpass','profilo/diario'],['Profilo e avatar','profilo'],
-  ['Statistiche personali','presenze'],['Orari e sede','spazio'],['U paisi crisci','paese']
+  ['Statistiche personali','presenze'],['Orari e sede','spazio']
  ];
  const staff=[
   ['Area referenti','referenti'],['Prenotazioni e presenze agli eventi','referenti/attivita'],
@@ -256,7 +182,7 @@ async function homeMember(){
  return title('Area Soci','')+memberOpening(st)+(S.autoOut?card('<h3>Uscita registrata in automatico</h3>'+autoOutForm(S.autoOut)):'')+(S.pushSilent?card('<h3>Le notifiche non ti arrivano?</h3><p>Abbiamo provato a mandartene alcune, ma il telefono non risulta averle mostrate. Controlla che non siano silenziate o in «Non disturbare», oppure riattivale.</p>'+link('Apri le impostazioni','#impostazioni')):'')+presenceCta(pres)+await pushNudge()+await aulaCard(false)+(window.CCAJoy?.homePanel()||'')+
  `<div class="grid stats home-stats" aria-label="Personaggio, Tumazzi e partecipazione settimanale">${card(profileChip()+`<a class="profile-wallet" href="#putia" aria-label="${tumazzi(S.totals.cheese)} · apri A Putìa">${pixelIcon(cheese)}<span>Tumazzi</span><strong>${S.totals.cheese}</strong></a>`,'profile-stat')}
  ${streakPanel(streak)}</div>`+
- monthlyGoal(community?.monthlyGoal)+homeShortcuts()+extra+await dailyWheelPanel()+
+ monthlyGoal(community?.monthlyGoal)+homeShortcuts()+extra+
  (progress.firstVisitCompleted?'':firstVisit(st,details,nextActivity(acts.activities)))+
  section('Scambia tempo e competenze',timeBankCard())+
  section('Prossime attività',upcoming.length?grid(upcoming.map(a=>card(`<h3>${esc(a.name)}</h3><p>${activityDate(a.starts_at)}</p><p>${a.access_mode==='open'?'Accesso libero':a.available>0?`${a.available} posti liberi`:'Posti esauriti'}</p>${booked.has(a.id)?badge(statusText[booked.get(a.id)]):''}${activityDescription(a)}`)),'three')+link('Tutto il calendario','calendario'):card('<p>Non ci sono attività in calendario.</p>'));
@@ -291,7 +217,6 @@ async function spazio(){
    card(`<h3 id="checkin-istruzioni" tabindex="-1">Come entri</h3><p>All’ingresso e all’uscita puoi usare il QR. Puoi anche avvicinare il telefono al tag NFC. Un referente può aiutarti se hai dimenticato di registrarti.</p>${link(S.me?'Le mie presenze':'Accedi',S.me?'presenze':'accedi')}`,'green')
  ],'space-visit'))+
  section('Come si partecipa',card('<h3>Dall’idea all’assemblea</h3><p>Puoi proporre un laboratorio, dare una mano con le missioni o portare una questione all’assemblea in sede. Ascolta chi usa lo spazio, rispetta le differenze e lascia in ordine i materiali comuni.</p>'))+
- section('Il paese',card(`<p>Guarda come cresce il borgo con le attività dello spazio.</p>${link('U paisi crisci','paese')}`))+
  section('Il progetto',card('<p>Cca Siemmu è promosso da Spazio Giovani Generazioni ed è finanziato dal Corpo europeo di solidarietà. Contatti: <a href="mailto:spaziogiovanigenerazioni@gmail.com">spaziogiovanigenerazioni@gmail.com</a>.</p>'));
 }
 
@@ -343,7 +268,7 @@ function privacy(){
  section('Su quale base usiamo i dati',card('<p class="reading-copy">Per gestire l’account e le funzioni di partecipazione usiamo i dati necessari a fornire il servizio richiesto. Per proteggere il sito e gli account, il trattamento si basa sul legittimo interesse alla sicurezza del servizio. Quando la legge impone di conservare o comunicare dati, il trattamento si basa su quell’obbligo.</p>'))+
  section('Chi può accedere ai dati',card('<p class="reading-copy">I referenti autorizzati usano i dati di iscrizione e partecipazione per organizzare le attività. Il sito è ospitato su Cloudflare. Quando è configurato l’invio di email di servizio, i dati necessari alla consegna vengono trasmessi al fornitore di invio, Brevo o Resend. Le statistiche pubbliche sono aggregate.</p><p class="reading-copy">Per informazioni sui fornitori, sui luoghi in cui trattano i dati e sulle garanzie applicate, contatta l’associazione.</p>'))+
  section('Per quanto tempo',card(`<p class="reading-copy">La sessione dura fino a 30 giorni. Le notifiche in-app oltre 90 giorni vengono eliminate quando apri l’elenco. I dati di account e di attività sono conservati secondo il tempo necessario a gestire la partecipazione e gli eventuali obblighi di rendicontazione. Per conoscere i tempi applicati a un dato specifico o chiedere la cancellazione, scrivi a ${contact}.</p>`))+
- section('Imprese e ruota del giorno',card('<p class="reading-copy">Per le missioni personali conserviamo presa in carico, eventuale abbandono, dichiarazione di completamento e decisione del referente. L’invio del completamento richiede un check-in attivo. Conserviamo le iscrizioni alle imprese, la convalida del referente, i bonus XP e i trofei assegnati. Solo i referenti vedono l’elenco degli iscritti; gli altri soci vedono il numero di posti occupati. La ruota è facoltativa: salviamo un esito per account e giorno, il bonus e la sua eventuale scadenza. Nessun pagamento o strumento di profilazione; l’esito non dipende dai dati personali.</p>'))+
+ section('Missioni, imprese e ricompense',card('<p class="reading-copy">Per le missioni personali conserviamo presa in carico, eventuale abbandono, dichiarazione di completamento e decisione del referente. L’invio del completamento richiede un check-in attivo. Conserviamo le iscrizioni alle imprese, la convalida del referente, i bonus XP e i trofei assegnati. Solo i referenti vedono l’elenco degli iscritti; gli altri soci vedono il numero di posti occupati. Conserviamo anche i bonus già assegnati e le loro eventuali scadenze.</p>'))+
  section('Serie personali',card('<p class="reading-copy">Con account attivo salviamo una sola apertura della webapp per giorno, per mostrarti la tua serie personale senza attribuire premi. Le serie in sede derivano dagli ingressi registrati.</p>'))+
  section('Cookie e dati nel browser',card('<p class="reading-copy">Dopo l’accesso, il cookie tecnico <code>__Host-cca_session</code> mantiene la sessione. Scade entro 30 giorni e viene rimosso all’uscita dall’account. Il browser conserva anche le tue preferenze locali, come tema e suono, e può ricordare temporaneamente la pagina a cui tornare dopo l’accesso. Puoi eliminare questi dati dalle impostazioni del browser. Il sito non usa strumenti di analisi o profilazione pubblicitaria.</p>'))+
  section('I tuoi diritti',card(`<p class="reading-copy">Da <a href="#impostazioni">Impostazioni → Privacy</a> puoi scaricare in autonomia tutti i tuoi dati in un file ed eliminare il tuo account: nome, email, telefono, password, notifiche, diario, proposte e suggerimenti vengono cancellati; presenze, missioni e premi restano solo come numeri, senza il tuo nome. Gli errori tecnici del sito (messaggio, pagina e tipo di browser) finiscono nei log di Cloudflare per poterli correggere.</p><p class="reading-copy">Puoi anche scrivere a ${contact} per chiedere accesso, rettifica, cancellazione o limitazione del trattamento e, quando applicabili, portabilità e opposizione. Se sei minorenne, puoi farti aiutare da un adulto di fiducia. Puoi presentare reclamo al <a href="https://www.garanteprivacy.it/">Garante per la protezione dei dati personali</a>.</p>`));

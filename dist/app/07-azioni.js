@@ -164,16 +164,6 @@ const actions={
    else focusMissionPart('mission-waiting');
   }else el.textContent=original;
  },
- async 'spin-wheel'(){
-  main.querySelector('.wheel-stage')?.classList.add('wheel-spinning');
-  let prize;
-  await run(async()=>{const [d]=await Promise.all([api('/my/daily-wheel',{method:'POST',body:{}}),new Promise(r=>setTimeout(r,matchMedia('(prefers-reduced-motion: reduce)').matches?0:1600))]);prize=d.prize;},null);
-  if(prize){
-   say(dailyText(prize));
-   const wheel=main.querySelector('.daily-wheel');
-   if(wheel&&!matchMedia('(prefers-reduced-motion: reduce)').matches)wheel.classList.add('wheel-result');
-  }
- },
  async 'team-join'(id){await run(()=>api('/team-quests/'+encodeURIComponent(id)+'/join',{method:'POST',body:{}}),'Iscrizione alla squadra salvata.');},
  async 'team-leave'(id){await run(()=>api('/team-quests/'+encodeURIComponent(id)+'/leave',{method:'POST',body:{}}),'Iscrizione ritirata. Nessuna penalità.');},
  async 'team-cancel'(id){await run(()=>api('/team-quests/'+encodeURIComponent(id)+'/cancel',{method:'POST',body:{}}),'Impresa annullata.');},

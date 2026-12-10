@@ -191,13 +191,17 @@ const actions={
    popup.dataset.focusTarget=running?'mission-running':'mission-catalog';
   }else{
    const event=main.querySelector('.calendar-detail h1');
-   taskFeedback('✓ Sei in sede!',event?'Ingresso registrato. Per la presenza all’appuntamento, rivolgiti a chi lo organizza.':'Ingresso registrato. Se ti va, puoi scegliere una missione da fare in sede.',event?{focusTarget:event.id}:{action:link('Scegli una missione','missioni')});
+   taskFeedback('✓ Sei in sede!',event?'Ingresso registrato. Per la presenza all’appuntamento, rivolgiti a chi lo organizza.':'Ingresso registrato. Se ti va, puoi scegliere una missione da fare in sede.',event?{focusTarget:event.id}:{action:link('Scegli una missione','missioni'),focusTarget:main.querySelector('#discover-presence-action')?.id});
   }
   window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);
  },
  print:()=>window.print(),
  async copy(id){try{await navigator.clipboard.writeText(id);say('Link copiato.');}catch{window.prompt('Copia il link:',id);}},
- async checkout(){await run(()=>api('/checkout',{method:'POST',body:{}}),'Uscita registrata. A presto!');},
+ async checkout(_id,el){
+  const fromDiscovery=el?.id==='discover-presence-action',route=location.hash;
+  const ok=await run(()=>api('/checkout',{method:'POST',body:{}}),fromDiscovery?null:'Uscita registrata. A presto!');
+  if(ok&&fromDiscovery&&route===location.hash)taskFeedback('✓ Uscita registrata','A presto in sede!',{focusTarget:'discover-presence-action'});
+ },
  async 'install-app'(){if(!installEvent){say('Usa il menu del browser: «Installa app» o «Aggiungi a schermata Home».');return;}try{installEvent.prompt();await installEvent.userChoice;}catch{}render();},
  async rotate(){if(!await confirmAction('Il vecchio QR smetterà di funzionare e dovrai ristampare il cartello. Continuare?'))return;await run(()=>api('/checkin-code/rotate',{method:'POST',body:{}}),'Codice cambiato: ristampa il cartello.');},
  async redeem(id){let r;await run(async()=>{r=await api(`/rewards/${encodeURIComponent(id)}/redeem`,{method:'POST',body:{}});},null,{rerender:false})&&(say(`Premio riscattato! ${r.emailSent?'Ti abbiamo scritto una email con le istruzioni.':'Passa in sede per ritirarlo.'}`),await render());},
@@ -355,7 +359,7 @@ const submits={
  },
  async login(f,v){
   const ok=await run(async()=>{const d=await api('/auth/login',{method:'POST',body:{email:v('email'),password:v('password')}});S.me=d.member;},null,{rerender:false});
-  if(ok){await refreshTotals();const requested=v('next');let next=requested==='#banca'||/^#calendario\/[^/#?]+$/.test(requested)?requested:'#home';try{if(next==='#home')next=sessionStorage.getItem('cca-after-login')||next;sessionStorage.removeItem('cca-after-login');}catch{}location.hash=next;await render(true);say('Bentornatə!');}
+  if(ok){await refreshTotals();const requested=v('next');let next=requested==='#banca'||requested==='#scopri/presenza'||/^#calendario\/[^/#?]+$/.test(requested)?requested:'#home';try{if(next==='#home')next=sessionStorage.getItem('cca-after-login')||next;sessionStorage.removeItem('cca-after-login');}catch{}location.hash=next;await render(true);say('Bentornatə!');}
  },
  async setpw(f,v){
   if(v('password')!==v('again')){say('Le due password non coincidono.',true);return;}

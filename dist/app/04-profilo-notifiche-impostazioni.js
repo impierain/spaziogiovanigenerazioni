@@ -1,9 +1,10 @@
 /* CCA SIEMMU · 04-profilo-notifiche-impostazioni.js — parte 4 di 7. I file si caricano in ordine (index.html) e condividono le variabili globali. */
 /* ---- accesso ---- */
 function accedi(destination,activityId){
+ if(S.me&&destination==='scopri')return title('Accesso già effettuato','')+card(link('Vai al comando di presenza','scopri/presenza'));
  if(S.me)return title('Sei già dentro',`Accesso effettuato come ${esc(S.me.pseudonym)}.`)+card(link('Vai alla Home','home'));
- const next=destination==='banca'?'#banca':destination==='calendario'&&activityId?`#calendario/${activityId}`:'';
- return title('Accedi','Usa l’email con cui i referenti ti hanno registrato.')+
+ const next=destination==='scopri'?'#scopri/presenza':destination==='banca'?'#banca':destination==='calendario'&&activityId?`#calendario/${activityId}`:'';
+ return title('Accedi',destination==='scopri'?'Accedi per registrare ingresso o uscita dalla sede.':'Usa l’email con cui i referenti ti hanno registrato.')+
  grid([form('login',(next?`<input type="hidden" name="next" value="${esc(next)}">`:'')+field('email','Email','email','required autocomplete="username"')+field('password','Password','password','required autocomplete="current-password"'),'Accedi'),
   card('<h3>Non hai le credenziali?</h3><p>Chiedi di accedere a Cca Siemmu. Un referente esamina la richiesta e ti invia il link per scegliere la password.</p>'+form('request-access',field('fullName','Nome e cognome','text','required maxlength="80" autocomplete="name"')+field('email','Email','email','required maxlength="254" autocomplete="email"')+'<p>Usiamo questi dati per gestire la richiesta. '+privacyLink+'</p>','Richiedi le credenziali',{cls:'plain'})+'<p>Hai già ricevuto un invito? Apri il link nella tua email per impostare la password.</p>')],'two');
 }

@@ -215,10 +215,12 @@ async function render(focus=false){
   document.querySelector('#journey-bar')?.remove();
   document.body.classList.remove('has-journey');
  }else window.CCAJoy?.afterRender();
- const directTarget=page==='calendario'&&detail||page==='spazio'&&detail==='accesso';
+ const presenceTarget=discovery&&detail==='presenza';
+ const directTarget=page==='calendario'&&detail||page==='spazio'&&detail==='accesso'||presenceTarget;
  if(focus||directTarget){
   let target=page==='profilo'&&detail==='diario'?'learning-journal':page==='banca'&&(detail==='offri'?'time-offer':detail==='scambi'?'time-exchanges':null);
   if(page==='spazio'&&detail==='accesso')target='checkin-istruzioni';
+  if(presenceTarget)target='discover-presence-action';
   if(page==='calendario'&&detail){
    if(detail==='filtro')target='calendar-filter-'+extra;
    else try{target=activityHeadingId(decodeURIComponent(detail));}catch{}

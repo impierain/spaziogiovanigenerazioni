@@ -30,7 +30,9 @@ def check_chrome(page, who):
     page.goto(f'{BASE}/')
     page.get_by_role('heading', name='CCA SIEMMU', exact=True).wait_for()
     assert nav.locator('[aria-current="page"]').inner_text() == 'Scopri'
-    assert page.locator('form[data-form="login"], [data-action="checkin"], #journey-bar, dialog[open]').count() == 0
+    assert page.locator('form[data-form="login"], #journey-bar, dialog[open]').count() == 0
+    if not who:
+        assert page.locator('[data-action="checkin"], [data-action="checkout"]').count() == 0
     member_controls = page.locator('#wallet-link, #notifications, #settings-link')
     assert member_controls.filter(visible=True).count() == 0, (who, member_controls.evaluate_all(
         'controls => controls.map(el => [el.id, el.hidden, getComputedStyle(el).display])'))
@@ -159,14 +161,13 @@ def check_discovery(page, member):
     page.clock.fast_forward(31_000)
     venue.get_by_text('Aperto ora', exact=True).wait_for()
     assert 'persone dentro' not in venue.inner_text()
-    venue.get_by_role('link', name='Come fare il check-in').click()
-    expect(page.locator('#checkin-istruzioni')).to_be_focused()
-    page.goto(f'{BASE}/#scopri')
     if member:
+        expect(venue.get_by_role('button', name='Registra ingresso')).to_be_visible()
         feed.get_by_role('link', name='Vai alla prenotazione').click()
         expect(page.locator('#attivita-prenota')).to_be_focused()
         assert page.get_by_role('button', name='Prenota un posto').is_visible()
     else:
+        expect(venue.get_by_role('link', name='Accedi per registrare ingresso o uscita')).to_have_attribute('href', '#accedi/scopri')
         contact = feed.get_by_role('link', name='Chiedi come partecipare')
         assert contact.get_attribute('href').startswith('mailto:')
         feed.get_by_role('link', name='Vedi l’appuntamento').click()
@@ -178,6 +179,27 @@ def check_discovery(page, member):
     page.route('**/api/activities', lambda route: route.fulfill(status=503, json={'error': 'Non disponibile'}))
     page.reload()
     feed.get_by_role('button', name='Riprova').wait_for()
+
+def check_discover_presence(page):
+    page.goto(f'{BASE}/#scopri/presenza')
+    action = page.locator('#discover-presence-action')
+    expect(action).to_have_text('Registra ingresso')
+    expect(action).to_be_focused()
+    action.press('Enter')
+    checkin = page.get_by_role('dialog', name='✓ Sei in sede!')
+    expect(checkin).to_be_visible()
+    assert page.request.get(f'{BASE}/api/checkin').json()['inside']
+    checkin.get_by_role('button', name='Chiudi').press('Enter')
+    expect(action).to_have_text('Registra uscita')
+    expect(action).to_be_focused()
+    action.press('Enter')
+    checkout = page.get_by_role('dialog', name='✓ Uscita registrata')
+    expect(checkout).to_be_visible()
+    assert not page.request.get(f'{BASE}/api/checkin').json()['inside']
+    checkout.get_by_role('button', name='Va bene').press('Enter')
+    expect(action).to_have_text('Registra ingresso')
+    expect(action).to_be_focused()
+
 
 def check_calendar(page):
     page.set_viewport_size({'width': 320, 'height': 844})
@@ -402,7 +424,10 @@ try:
         availability = schedule.get_by_role('link', name='Segna la tua disponibilità')
         expect(availability).to_be_in_viewport()
         availability.press('Enter')
-        page.locator('form[data-form="disp-add"]').get_by_role('button', name='Aggiungi').click()
+        availability_form = page.locator('form[data-form="disp-add"]')
+        tomorrow_in_rome = datetime.now(ZoneInfo('Europe/Rome')).date() + timedelta(days=1)
+        availability_form.locator('input[name="date"]').fill(tomorrow_in_rome.isoformat())
+        availability_form.get_by_role('button', name='Aggiungi').click()
         expect(page.get_by_text('16:00–20:00', exact=True)).to_be_visible()
         assert 'Socio Prova' in page.inner_text('main')
         page.locator('#nav').get_by_role('link', name='Area Soci', exact=True).click()
@@ -421,12 +446,16 @@ try:
         page.goto(f'{BASE}/#calendario/att1')
         page.get_by_role('link', name='Accedi per prenotare').click()
         expect(page.locator('form[data-form="login"] input[name="next"]')).to_have_value('#calendario/att1')
+        page.goto(f'{BASE}/#scopri')
+        page.get_by_role('link', name='Accedi per registrare ingresso o uscita').click()
+        expect(page.locator('form[data-form="login"] input[name="next"]')).to_have_value('#scopri/presenza')
         ctx.close()
 
         ctx = browser.new_context(service_workers='block', accept_downloads=True)
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
         ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
         check_calendar(ctx.new_page())
+        check_discover_presence(ctx.new_page())
         ctx.close()
         browser.close()
 finally:

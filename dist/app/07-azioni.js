@@ -111,7 +111,6 @@ const actions={
  },null,{rerender:true});},
  async 'autoout-fix'(_f,v,id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ora',time:v('time')}}),'Ora di uscita corretta. Grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
  async 'autoout-ok'(id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ok'}}),'Va bene, grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
- async 'disp-add'(f,v){const a=Math.floor(new Date(`${v('date')}T${v('from')}`).getTime()/1000),b=Math.floor(new Date(`${v('date')}T${v('to')}`).getTime()/1000);if(!(b>a)){say('L’ora di fine deve essere dopo quella di inizio.');return;}await run(()=>api('/disponibilita',{method:'POST',body:{startsAt:a,endsAt:b}}),'Disponibilità segnata. Grazie!',{rerender:true});},
  async 'disp-sync'(){let msg='';if(await run(async()=>{const r=await api('/disponibilita/sincronizza',{method:'POST',body:{}});msg=r.ok?`Collegamento funzionante (${r.mode}): ${r.added} nuove, ${r.changed} modificate, ${r.removed} tolte.`:r.message;},null,{rerender:true}))say(msg);},
  async 'disp-remove'(id){await run(()=>api(`/disponibilita/${encodeURIComponent(id)}`,{method:'DELETE'}),'Disponibilità tolta.',{rerender:true});},
  async 'sede-ancora'(id){await run(()=>api('/sede/risposta',{method:'POST',body:{id:Number(id),answer:'ancora'}}),'Va bene, ti lasciamo in sede. Ti richiediamo tra qualche ora.',{rerender:true});},
@@ -251,6 +250,7 @@ main.addEventListener('click',async event=>{
 });
 
 const submits={
+ async 'disp-add'(f,v){const a=Math.floor(new Date(`${v('date')}T${v('from')}`).getTime()/1000),b=Math.floor(new Date(`${v('date')}T${v('to')}`).getTime()/1000);if(!(b>a)){say('L’ora di fine deve essere dopo quella di inizio.');return;}await run(()=>api('/disponibilita',{method:'POST',body:{startsAt:a,endsAt:b}}),'Disponibilità segnata. Grazie!',{rerender:true});},
  async 'joy-idea'(f,v){await run(()=>api('/proposals',{method:'POST',body:{title:v('title'),description:''}}),'La tua idea è in piazza: ora il gruppo può votarla.');},
  async 'joy-goal'(f,v){await run(async()=>{const {entry}=await api('/my/learning-journal');await api('/my/learning-journal',{method:'PUT',body:{...entry,goal:v('goal')}});},'Obiettivo salvato nel Diario Youthpass.');},
  async 'team-create'(f,v){await run(()=>api('/team-quests',{method:'POST',body:{title:v('title'),description:v('description'),needed:Number(v('needed')),xp:Number(v('xp')),badge:v('badge')}}),'Impresa pubblicata.');},

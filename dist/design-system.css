@@ -1,0 +1,190 @@
+/* Colori e controlli condivisi della cornice. La grafica illustrata usa la propria palette. */
+:root {
+  --ds-surface: #fff6df;
+  --ds-text: #29251f;
+  --ds-muted: #615942;
+  --ds-hover: #f1e4be;
+  --ds-border: #726345;
+  --ds-focus: #315d81;
+  --ds-focus-gap: #fff6df;
+  --ds-icon-surface: #fff6df;
+  --ds-action: #e6b94d;
+  --ds-action-hover: #ffe193;
+  --ds-action-pressed: #d3a439;
+  --ds-on-action: #29251f;
+  --ds-disabled: #e9dec2;
+  --ds-target: 44px;
+  --ds-primary-height: 48px;
+  --ds-control-font: max(1rem, 16px);
+  --bottom-nav-height: 68px;
+  --cozy-muted: var(--ds-muted);
+  --ui-focus: var(--ds-focus);
+}
+
+:root[data-theme="night"] {
+  --ds-surface: #253841;
+  --ds-text: #fff1cb;
+  --ds-muted: #c3cec2;
+  --ds-hover: #344a4c;
+  --ds-border: #9caca4;
+  --ds-focus: #a7dbff;
+  --ds-focus-gap: #17282e;
+  --ds-disabled: #344a4c;
+  --cozy-muted: var(--ds-muted);
+  --ui-focus: var(--ds-focus);
+}
+
+/* La stessa azione primaria può essere un pulsante, un invio o un link. */
+body.cozy-theme:not(.tv) :is(button, a.btn):where(:not(
+  .secondary, .quiet-actions .btn, .hero .btn + .btn, .tabs .btn,
+  .header-controls .btn, #theme-toggle, .world-pin, .world-menu-launch,
+  .banner-close, [aria-pressed], [data-action="mission-page"]
+)) {
+  min-inline-size: var(--ds-target);
+  min-block-size: var(--ds-primary-height);
+  padding: .55rem .85rem;
+  border: 2px solid var(--ds-border);
+  border-radius: 6px;
+  background: var(--ds-action);
+  color: var(--ds-on-action);
+  box-shadow: none;
+  font-size: var(--ds-control-font);
+  font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
+
+  &:not(:disabled, [aria-disabled="true"]) {
+    &:hover { background: var(--ds-action-hover); }
+    &:active, &.joy-pressed { background: var(--ds-action-pressed); }
+    &:is(:hover, :active, .joy-pressed) {
+      transform: none;
+      scale: 1;
+      box-shadow: none;
+      color: var(--ds-on-action);
+    }
+  }
+}
+
+body.cozy-theme:not(.tv) button:where(:not(.secondary)):disabled {
+  background: var(--ds-disabled);
+  color: var(--ds-muted);
+  border-color: var(--ds-border);
+  box-shadow: none;
+  opacity: 1;
+}
+
+body.cozy-theme:not(.tv) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+  border-color: var(--ds-border);
+  min-block-size: var(--ds-target);
+  font-size: var(--ds-control-font);
+}
+
+body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--ds-focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ds-focus-gap);
+}
+
+.cozy-theme #nav {
+  gap: 4px;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  border-color: var(--ds-border);
+  box-shadow: none;
+}
+
+.cozy-theme #nav a {
+  min-inline-size: 0;
+  min-block-size: var(--ds-target);
+  gap: 5px;
+  padding: 6px 3px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ds-text);
+  font-size: var(--ds-control-font);
+  line-height: 1.2;
+}
+
+.cozy-theme #nav a:not([aria-current]):hover {
+  background: var(--ds-hover);
+  text-decoration: underline;
+}
+
+.cozy-theme #nav a[aria-current] {
+  border-color: var(--ds-border);
+  background: var(--ds-action);
+  color: var(--ds-on-action);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.cozy-theme #nav a:focus-visible {
+  outline: 3px solid var(--ds-focus);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px var(--ds-focus-gap);
+}
+
+.cozy-theme #nav .nav-icon-tile {
+  inline-size: 26px;
+  block-size: 26px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ds-icon-surface);
+  box-shadow: none;
+}
+
+.cozy-theme #nav .nav-icon {
+  inline-size: 24px;
+  block-size: 24px;
+  animation: none;
+}
+
+.cozy-theme #nav .nav-label {
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+@media screen and (min-width: 1000px) {
+  .cozy-theme #nav a {
+    gap: 10px;
+    padding-inline: 9px;
+  }
+}
+
+.cozy-theme .header-controls [hidden] { display: none !important; }
+
+@media screen and (max-width: 999px) {
+  html { scroll-padding-bottom: calc(var(--bottom-nav-height) + 72px); }
+  html:has(body.has-journey) { scroll-padding-bottom: calc(var(--bottom-nav-height) + 124px); }
+
+  .cozy-theme #nav {
+    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+    z-index: 6;
+    border-top: 2px solid var(--ds-border);
+    padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  }
+
+  .cozy-theme #nav a { justify-items: center; }
+  body.cozy-theme:not(.tv) {
+    --nav-float-gap: 16px;
+  }
+  body.cozy-theme.has-journey { --nav-float-gap: 57px; }
+  body.cozy-theme .world-menu-launch {
+    bottom: calc(var(--bottom-nav-height) + var(--nav-float-gap));
+  }
+  body.cozy-theme:not(.tv) main {
+    padding-bottom: calc(var(--bottom-nav-height) + var(--nav-float-gap) + 60px);
+  }
+}
+
+@media screen and (max-width: 539px) {
+  .cozy-theme #nav[data-session="member"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cozy-theme #nav[data-session="member"] a { grid-column: span 2; }
+  .cozy-theme #nav[data-session="member"] a:nth-child(n + 4) { grid-column: span 3; }
+}
+
+@media screen and (max-width: 429px) {
+  .cozy-theme #nav[data-session="guest"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

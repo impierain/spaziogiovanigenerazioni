@@ -50,7 +50,6 @@ async function loadSession(){
  try{const d=await api('/auth/me');S.me=d.member;S.totals=d.totals??{xp:0,cheese:0};S.unread=d.unread??0;S.appInstalled=!!d.appInstalled;S.autoOut=d.autoOut||null;S.pushSilent=!!d.pushSilent;}
  catch{S.me=null;}
  S.loaded=true;
- checkLevelUp();
 }
 const isOrganizer=()=>S.me?.role==='organizer';
 

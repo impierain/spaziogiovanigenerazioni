@@ -177,7 +177,7 @@ const actions={
  async 'team-join'(id){await run(()=>api('/team-quests/'+encodeURIComponent(id)+'/join',{method:'POST',body:{}}),'Iscrizione alla squadra salvata.');},
  async 'team-leave'(id){await run(()=>api('/team-quests/'+encodeURIComponent(id)+'/leave',{method:'POST',body:{}}),'Iscrizione ritirata. Nessuna penalità.');},
  async 'team-cancel'(id){await run(()=>api('/team-quests/'+encodeURIComponent(id)+'/cancel',{method:'POST',body:{}}),'Impresa annullata.');},
- back(){if(routeTrail.length>1){routeTrail.pop();goingBack=true;location.hash=routeTrail.at(-1);}else location.hash='#home';},
+ back(){if(routeTrail.length>1){routeTrail.pop();goingBack=true;location.hash=routeTrail.at(-1);}else location.hash='#scopri';},
  'share-progress':()=>shareProgress(),
  'share-trophy'(id){
   const trophy=(S.trophies||[]).find(t=>String(t.id)===id&&t.earned);
@@ -218,7 +218,7 @@ const actions={
  async pdecline(id){await run(()=>api(`/proposals/${encodeURIComponent(id)}/decline`,{method:'POST',body:{}}),'Proposta segnata come non accolta.');},
  async reserve(id){await run(()=>api(`/activities/${encodeURIComponent(id)}/reserve`,{method:'POST',body:{}}),'Richiesta inviata: un referente la confermerà.');},
  async cancel(id){await run(()=>api(`/activities/${encodeURIComponent(id)}/cancel`,{method:'POST',body:{}}),'Prenotazione annullata.');},
- async logout(){await run(()=>api('/auth/logout',{method:'POST',body:{}}),null,{rerender:false});S.me=null;S.totals={xp:0,cheese:0};S.invite=null;try{await caches.delete('cca-dati');}catch{}location.hash='#home';render(true);},
+ async logout(){await run(()=>api('/auth/logout',{method:'POST',body:{}}),null,{rerender:false});S.me=null;S.totals={xp:0,cheese:0};S.invite=null;try{await caches.delete('cca-dati');}catch{}location.hash='#scopri';render(true);},
  async copy(_,el){try{await navigator.clipboard.writeText(el.dataset.value);say('Link copiato.');}catch{const i=el.parentElement.querySelector('input');i.select();say('Seleziona e copia il link.');}},
  closeInvite(){S.invite=null;return render();},
  async invite(id,el){
@@ -356,7 +356,7 @@ const submits={
   if(!await confirmAction('Eliminare davvero il tuo account? Non si può annullare.'))return;
   if(await run(()=>api('/me/delete',{method:'POST',body:{confirm:v('confirm')}}),null,{rerender:false})){
    S.me=null;S.totals={xp:0,cheese:0};try{await caches.delete('cca-dati');}catch{}
-   location.hash='#home';render(true);say('Account eliminato. Grazie di essere passato da qui.');
+   location.hash='#scopri';render(true);say('Account eliminato. Grazie di essere passato da qui.');
   }
  },
  async nick(f,v){await run(async()=>{const d=await api('/auth/profile',{method:'PATCH',body:{pseudonym:v('pseudonym')}});S.me=d.member;},'Nome utente aggiornato.');},
@@ -449,7 +449,8 @@ main.addEventListener('change',event=>{
 });
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){updateDateIndicators();if(S.me)recordAppDay();}});
-window.addEventListener('hashchange',()=>{if(location.hash==='#main')return;if(goingBack)goingBack=false;else if(routeTrail.at(-1)!==location.hash)routeTrail.push(location.hash||'#home');render(true);});
+window.addEventListener('hashchange',()=>{if(location.hash==='#main')return;const route=location.hash||'#scopri';if(goingBack)goingBack=false;else if(routeTrail.at(-1)!==route)routeTrail.push(route);render(true);});
+document.querySelector('.skip')?.addEventListener('click',event=>{event.preventDefault();main.focus();});
 render();
 
 function applyTheme(night){

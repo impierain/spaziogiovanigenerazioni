@@ -27,7 +27,7 @@ html[data-joy-effects=on] .journey-track i{animation:joy-bar 550ms cubic-bezier(
 @keyframes joy-wallet{25%,65%{outline:3px solid #E6B94D;outline-offset:4px}45%,100%{outline-color:transparent}}
 @keyframes joy-bar{0%{scale:.88 1}65%{scale:1.035 1}100%{scale:1 1}}
 @keyframes joy-rummage{0%,100%{translate:0 0;rotate:0deg}25%{translate:-12px 20px;rotate:-6deg}75%{translate:12px 24px;rotate:6deg}}
-@media(max-width:999px){.journey-bar{bottom:calc(72px + env(safe-area-inset-bottom));left:12px;width:calc(100% - 24px);padding:8px 12px;min-height:54px}.has-journey .world-menu-launch,.has-journey.cozy-theme .mu-launch{bottom:calc(142px + env(safe-area-inset-bottom))!important}.has-journey.cozy-theme main{padding-bottom:245px}.joy-merchant{gap:12px}.joy-merchant-sprite{width:64px;height:64px}}
+@media(max-width:999px){.joy-merchant{gap:12px}.joy-merchant-sprite{width:64px;height:64px}}
 @media(min-width:1000px){.has-journey.cozy-theme main{padding-bottom:120px}}
 html[data-joy-effects=off] :is(.joy-rummage>.pixel-icon,.joy-wallet-glow,.journey-track i){animation:none}html[data-joy-effects=off] .joy-pressed{scale:1}
 @media(prefers-reduced-motion:reduce){body.cozy-theme :is(button,a.btn,summary,.shortcut,.world-place-card,.profile-wallet){transition:none}body.cozy-theme :is(:active,.joy-pressed){scale:1!important}.joy-particles,.joy-stamp,.joy-coin,.confetti{display:none!important}.joy-wallet-glow,.joy-rummage>.pixel-icon,.journey-track i{animation:none!important}}
@@ -43,8 +43,6 @@ html[data-joy-effects=off] .confetti{display:none}html[data-joy-effects=off] :is
 .journey-next{grid-column:3/4;font-size:12px;color:var(--cozy-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 [data-theme="night"] .journey-level{background:#C9962E;color:#1a140e}
 @media(max-width:999px){
- .journey-bar{left:0;right:0;width:auto;bottom:calc(66px + env(safe-area-inset-bottom));min-height:0;border-left:0;border-right:0;border-bottom:0;box-shadow:none;padding:5px 12px}
- .has-journey .world-menu-launch,.has-journey.cozy-theme .mu-launch{bottom:calc(118px + env(safe-area-inset-bottom))!important}
- .has-journey.cozy-theme main{padding-bottom:200px}
+ .journey-bar{left:0;right:0;width:auto;bottom:var(--bottom-nav-height, 68px);min-height:0;border-left:0;border-right:0;border-bottom:0;box-shadow:none;padding:5px 12px}
 }
 .theme-choice{display:flex;flex-wrap:wrap;gap:8px 18px;border:0;padding:0;margin:0}.theme-choice legend{font-weight:700;margin-bottom:6px}

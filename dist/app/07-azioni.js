@@ -69,11 +69,12 @@ async function shareProgress(trophy){
  }catch(e){say(e.message||'Impossibile creare la card.',true);}
 }
 
-function taskFeedback(title,message,offer=false){
+function taskFeedback(title,message,{action='',focusTarget='',pending=false}={}){
  const dialog=document.createElement('dialog');dialog.className='mu-task-dialog';
- dialog.setAttribute('aria-labelledby','mu-task-title');dialog.innerHTML=`<h2 id="mu-task-title">${esc(title)}</h2>${cowMascot('felice',message)}${offer?'<a href="#missioni" class="btn">Scegli una missione →</a>':''}<form method="dialog"><button>${offer?'Non ora':'Va bene'}</button></form>`;
+ dialog.dataset.state=pending?'pending':'success';dialog.dataset.focusTarget=focusTarget;
+ dialog.setAttribute('aria-labelledby','mu-task-title');dialog.innerHTML=`<h2 id="mu-task-title">${esc(title)}</h2>${cowMascot('felice',message)}${action}<form method="dialog"><button ${action?'class="secondary"':''}>${action?'Chiudi':'Va bene'}</button></form>`;
  dialog.addEventListener('close',()=>{const next=dialog.dataset.focusTarget&&document.getElementById(dialog.dataset.focusTarget);dialog.remove();if(next){next.focus({preventScroll:true});next.scrollIntoView({block:'start'});}else main.focus({preventScroll:true});},{once:true});
- dialog.querySelector('a')?.addEventListener('click',()=>dialog.close());document.body.append(dialog);dialog.showModal();playSound('open');return dialog;
+ dialog.querySelector('a[href^="#"]')?.addEventListener('click',()=>dialog.close());document.body.append(dialog);dialog.showModal();playSound(pending?'open':'success');return dialog;
 }
 function focusMissionPart(id){
  const heading=document.getElementById(id);
@@ -153,10 +154,11 @@ const actions={
  },
  async 'assignment-finish'(id,el){
   const original=el.textContent;el.textContent='Invio in corso…';
-  const popup=taskFeedback('Invio in corso', 'Sto inviando la richiesta al referente.');
+  const popup=taskFeedback('Invio in corso', 'Sto inviando la richiesta al referente.',{pending:true});
   let failure='';
   const ok=await run(async()=>{try{await api('/my/assignments/'+encodeURIComponent(id)+'/finish',{method:'POST',body:{note:document.querySelector('#assignment-note-'+id)?.value||''}});}catch(e){failure=e.status===0?'Non ho ricevuto conferma dal server. Aggiorna la pagina prima di riprovare.':e.message;throw e;}},null,{rerender:false});
   popup.querySelector('h2').textContent=ok?'✓ Richiesta inviata':'Controlla la richiesta';
+  popup.dataset.state=ok?'success':'error';
   popup.querySelector('.mascot p').textContent=ok?'Richiesta salvata. Ora il referente verifica il lavoro. XP e Tumazzi arrivano dopo la convalida.':failure||'Non ho ricevuto conferma. Aggiorna la pagina prima di riprovare.';
   if(ok){
    playSound('success');window.CCAJoy?.stamp('IN VERIFICA',false);await render();
@@ -187,7 +189,10 @@ const actions={
    const running=main.querySelector('[aria-labelledby="mission-running"] .mission-task');
    const popup=taskFeedback('✓ Sei in sede!',running?'Quando hai finito, invia la missione al referente.':'Puoi scegliere una missione dal catalogo.');
    popup.dataset.focusTarget=running?'mission-running':'mission-catalog';
-  }else taskFeedback('✓ Sei in sede!', 'Ti va di dare una mano? Scegli una missione: i premi arrivano dopo la verifica.',true);
+  }else{
+   const event=main.querySelector('.calendar-detail h1');
+   taskFeedback('✓ Sei in sede!',event?'Ingresso registrato. Per la presenza all’appuntamento, rivolgiti a chi lo organizza.':'Ingresso registrato. Se ti va, puoi scegliere una missione da fare in sede.',event?{focusTarget:event.id}:{action:link('Scegli una missione','missioni')});
+  }
   window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);
  },
  print:()=>window.print(),
@@ -206,7 +211,17 @@ const actions={
  async offerClose(id){await run(()=>api(`/time-offers/${encodeURIComponent(id)}/close`,{method:'POST',body:{}}),'Offerta chiusa.');},
  async vote(id,el){await run(()=>api(`/proposals/${encodeURIComponent(id)}/vote`,{method:'POST',body:{on:el.dataset.on==='1'}}),el.dataset.on==='1'?'Voto registrato.':'Voto tolto.');},
  async pdecline(id){await run(()=>api(`/proposals/${encodeURIComponent(id)}/decline`,{method:'POST',body:{}}),'Proposta segnata come non accolta.');},
- async reserve(id){await run(()=>api(`/activities/${encodeURIComponent(id)}/reserve`,{method:'POST',body:{}}),'Richiesta inviata: un referente la confermerà.');},
+ async reserve(id,el){
+  const event=el.closest('.calendar-detail'),route=location.hash;
+  const activity=event?{id,name:event.querySelector('h1').textContent,starts_at:Number(event.dataset.calendarStart)}:null;
+  let booking;
+  const ok=await run(async()=>{booking=await api(`/activities/${encodeURIComponent(id)}/reserve`,{method:'POST',body:{}});},null);
+  if(!ok||location.hash!==route)return;
+  const pending=booking.status!=='confirmed';
+  taskFeedback(pending?'✓ Richiesta inviata':'✓ Posto confermato',pending?'Un referente deve ancora confermare il posto. Intanto puoi salvare l’appuntamento come promemoria.':'Il tuo posto è riservato. Puoi salvare l’appuntamento nel tuo calendario.',{
+   action:activity?addToCalendar(activity,pending):'',focusTarget:activityHeadingId(id)
+  });
+ },
  async cancel(id){await run(()=>api(`/activities/${encodeURIComponent(id)}/cancel`,{method:'POST',body:{}}),'Prenotazione annullata.');},
  async logout(){await run(()=>api('/auth/logout',{method:'POST',body:{}}),null,{rerender:false});S.me=null;S.totals={xp:0,cheese:0};S.invite=null;try{await caches.delete('cca-dati');}catch{}location.hash='#scopri';render(true);},
  async copy(_,el){try{await navigator.clipboard.writeText(el.dataset.value);say('Link copiato.');}catch{const i=el.parentElement.querySelector('input');i.select();say('Seleziona e copia il link.');}},
@@ -219,7 +234,11 @@ const actions={
  async role(id,el){await run(()=>api(`/members/${encodeURIComponent(id)}`,{method:'PATCH',body:{role:el.dataset.role}}),'Ruolo aggiornato.');},
  async status(id,el){await run(()=>api(`/members/${encodeURIComponent(id)}`,{method:'PATCH',body:{status:el.dataset.status}}),'Stato aggiornato.');},
  async out(id){await run(()=>api('/access',{method:'POST',body:{memberId:id,direction:'OUT'}}),'Uscita registrata.');},
- async verify(id){let r;await run(async()=>{r=await api(`/chores/${encodeURIComponent(id)}/verify`,{method:'POST',body:{}});},null,{rerender:false})&&(say(r.outcome.cheeseCapped?'Confermata. I Tumazzi sono stati ridotti per il limite settimanale.':'Missione confermata.'),await render());},
+ async verify(id){
+  let outcome;
+  const ok=await run(async()=>{({outcome}=await api(`/chores/${encodeURIComponent(id)}/verify`,{method:'POST',body:{}}));},null);
+  if(ok)taskFeedback('✓ Missione confermata',`Assegnati ${outcome.xp+outcome.boostXp} XP e ${tumazzi(outcome.cheese)}.${outcome.cheeseCapped?' Il limite settimanale ha ridotto i Tumazzi.':''}`);
+ },
  async reject(id){await run(()=>api(`/chores/${encodeURIComponent(id)}/reject`,{method:'POST',body:{}}),'Missione respinta.');},
  async choreDelete(id){await run(()=>api(`/chore-types/${encodeURIComponent(id)}`,{method:'DELETE'}),'Missione eliminata.',{rerender:true});},
  async choreActive(id,el){await run(()=>api(`/chore-types/${encodeURIComponent(id)}`,{method:'PATCH',body:{active:el.dataset.active==='1'}}),'Catalogo aggiornato.');},
@@ -334,7 +353,7 @@ const submits={
  },
  async login(f,v){
   const ok=await run(async()=>{const d=await api('/auth/login',{method:'POST',body:{email:v('email'),password:v('password')}});S.me=d.member;},null,{rerender:false});
-  if(ok){await refreshTotals();let next=v('next')==='#banca'?'#banca':'#home';try{if(next==='#home')next=sessionStorage.getItem('cca-after-login')||next;sessionStorage.removeItem('cca-after-login');}catch{}location.hash=next;await render(true);say('Bentornatə!');}
+  if(ok){await refreshTotals();const requested=v('next');let next=requested==='#banca'||/^#calendario\/[^/#?]+$/.test(requested)?requested:'#home';try{if(next==='#home')next=sessionStorage.getItem('cca-after-login')||next;sessionStorage.removeItem('cca-after-login');}catch{}location.hash=next;await render(true);say('Bentornatə!');}
  },
  async setpw(f,v){
   if(v('password')!==v('again')){say('Le due password non coincidono.',true);return;}

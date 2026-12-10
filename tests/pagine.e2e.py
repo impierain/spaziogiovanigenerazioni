@@ -3,6 +3,7 @@ Apre le pagine principali come socio e come referente e fallisce se compare un e
 o se manca il contenuto atteso. Uso: python3 tests/pagine.e2e.py (serve `pip install playwright` + `playwright install chromium`)."""
 import hashlib, os, re, secrets, signal, subprocess, sys, time, urllib.request
 from datetime import datetime, timedelta
+from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
@@ -177,6 +178,50 @@ def check_discovery(page, member):
     page.route('**/api/activities', lambda route: route.fulfill(status=503, json={'error': 'Non disponibile'}))
     page.reload()
     feed.get_by_role('button', name='Riprova').wait_for()
+
+def check_calendar(page):
+    page.set_viewport_size({'width': 320, 'height': 844})
+    page.goto(f'{BASE}/#calendario')
+    event = page.get_by_role('link', name='Vedi Serata giochi')
+    expect(event).to_be_visible()
+    expect(page.locator('.calendar-list .btn, .calendar-list button')).to_have_count(0)
+    expect(page.get_by_role('heading', name='Assemblea dei giovani')).to_be_hidden()
+    expect(page.locator('.calendar-page')).to_have_count(1)
+    assert page.locator('.calendar-page').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    filters = page.get_by_role('navigation', name='Filtra gli appuntamenti')
+    assert filters.evaluate('el => getComputedStyle(el).position') == 'static'
+    filters.get_by_role('link', name='Accesso libero').press('Enter')
+    expect(filters.get_by_role('link', name='Accesso libero')).to_be_focused()
+    expect(event).to_have_count(0)
+    filters.get_by_role('link', name='Tutti').click()
+    event.click()
+    heading = page.get_by_role('heading', name='Serata giochi', level=1)
+    expect(heading).to_be_focused()
+    expect(page.get_by_role('link', name='Indicazioni stradali')).to_be_visible()
+    expect(page.get_by_role('button', name='Annulla prenotazione')).to_be_hidden()
+    page.get_by_role('button', name='Prenota un posto').press('Enter')
+    feedback = page.get_by_role('dialog', name='✓ Richiesta inviata')
+    expect(feedback.get_by_text('Un referente deve ancora confermare il posto.', exact=False)).to_be_visible()
+    with page.expect_download() as downloaded:
+        feedback.get_by_role('link', name='Aggiungi al calendario').click()
+    calendar = Path(downloaded.value.path()).read_bytes().decode('utf-8')
+    assert 'SUMMARY:[In attesa di conferma] Serata giochi\r\n' in calendar
+    assert 'STATUS:TENTATIVE\r\n' in calendar and re.search(r'DTSTART:\d{8}T\d{6}Z\r\n', calendar)
+    feedback.get_by_role('button', name='Chiudi').press('Enter')
+    expect(heading).to_be_focused()
+    expect(page.get_by_text('Richiesta in attesa di conferma', exact=True)).to_be_visible()
+    expect(page.get_by_role('button', name='Annulla prenotazione')).to_be_hidden()
+    page.get_by_text('Altro', exact=True).click()
+    expect(page.get_by_role('button', name='Annulla prenotazione')).to_be_visible()
+    page.get_by_role('link', name='Tutti gli appuntamenti').click()
+    filters.get_by_role('link', name='Le mie prenotazioni').click()
+    expect(event).to_be_visible()
+    event.click()
+    page.get_by_text('Altro', exact=True).click()
+    page.get_by_role('button', name='Annulla prenotazione').click()
+    page.get_by_role('dialog', name='Confermi l’operazione?').get_by_role('button', name='Conferma').click()
+    expect(page.get_by_role('button', name='Prenota un posto')).to_be_visible()
+
 
 def check_missions(page, organizer):
     page.set_viewport_size({'width': 320, 'height': 844})
@@ -369,6 +414,15 @@ try:
         page.goto(f'{BASE}/#scopri')
         expect(page.get_by_role('region', name='Orari dei prossimi 7 giorni')).to_contain_text('16:00–20:00')
         assert 'Socio Prova' not in page.inner_text('main')
+        page.goto(f'{BASE}/#calendario/att1')
+        page.get_by_role('link', name='Accedi per prenotare').click()
+        expect(page.locator('form[data-form="login"] input[name="next"]')).to_have_value('#calendario/att1')
+        ctx.close()
+
+        ctx = browser.new_context(service_workers='block', accept_downloads=True)
+        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
+        check_calendar(ctx.new_page())
         ctx.close()
         browser.close()
 finally:

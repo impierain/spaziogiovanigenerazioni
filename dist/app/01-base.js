@@ -70,6 +70,14 @@ const fmt=(sec,opts)=>new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',..
 const dateLong=sec=>fmt(sec,{weekday:'short',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
 const romeDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'});
 const romeClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Rome',weekday:'short',hour:'2-digit',hourCycle:'h23'});
+// Giorno e ora scritti «all'italiana» (Europe/Rome) → secondi dal 1970, qualunque sia il fuso del telefono.
+const romeEpoch=(ymd,hm)=>{
+ const [y,mo,d]=ymd.split('-').map(Number),[h,mi]=hm.split(':').map(Number);
+ const wall=Date.UTC(y,mo-1,d,h,mi);
+ const offset=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Rome',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute)-Math.floor(t/60000)*60000;};
+ let guess=wall-offset(wall);guess=wall-offset(guess);
+ return Math.floor(guess/1000);
+};
 const romeNow=()=>{
  const parts=Object.fromEntries(romeClock.formatToParts(new Date()).map(p=>[p.type,p.value]));
  return {weekday:parts.weekday,hour:Number(parts.hour)};

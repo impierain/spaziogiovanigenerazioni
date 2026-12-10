@@ -80,6 +80,26 @@ try:
         except Exception:
             failures.append('uscita automatica: ancora in sospeso dopo la conferma: ' + page.inner_text('main')[:300])
         ctx.close()
+        # «Chi apre la sede»: si compila il modulo, la fascia compare nell'elenco e, senza nome, nella vetrina pubblica
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
+        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        page = ctx.new_page()
+        page.goto(f'{BASE}/#disponibilita')
+        page.wait_for_selector('form[data-form="disp-add"]', timeout=15000)
+        page.click('form[data-form="disp-add"] button')
+        try:
+            page.wait_for_function("document.querySelector('main')?.innerText.includes('Socio Prova')", timeout=10000)
+        except Exception:
+            failures.append('chi apre la sede: la disponibilità non compare dopo il salvataggio: ' + page.inner_text('main')[:300])
+        ctx.close()
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
+        page = ctx.new_page()
+        page.goto(f'{BASE}/#home')
+        page.wait_for_function("document.querySelector('.opening-plan')", timeout=15000)
+        plan = page.inner_text('.opening-plan')
+        if '16:00' not in plan or 'Socio Prova' in page.inner_text('main'):
+            failures.append('vetrina: orari reali mancanti o nome visibile: ' + plan[:200])
+        ctx.close()
         browser.close()
 finally:
     os.killpg(server.pid, signal.SIGTERM)

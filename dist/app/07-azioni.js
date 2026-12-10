@@ -218,8 +218,10 @@ const actions={
   const ok=await run(async()=>{booking=await api(`/activities/${encodeURIComponent(id)}/reserve`,{method:'POST',body:{}});},null);
   if(!ok||location.hash!==route)return;
   const pending=booking.status!=='confirmed';
-  taskFeedback(pending?'✓ Richiesta inviata':'✓ Posto confermato',pending?'Un referente deve ancora confermare il posto. Intanto puoi salvare l’appuntamento come promemoria.':'Il tuo posto è riservato. Puoi salvare l’appuntamento nel tuo calendario.',{
-   action:activity?addToCalendar(activity,pending):'',focusTarget:activityHeadingId(id)
+  const status=pending?'Un referente deve ancora confermare il posto.':'Il tuo posto è riservato.';
+  const next=activity?(pending?'Intanto puoi salvare l’appuntamento come promemoria.':'Puoi salvare l’appuntamento nel tuo calendario.'):'Puoi vedere lo stato della prenotazione nella scheda dell’appuntamento.';
+  taskFeedback(pending?'✓ Richiesta inviata':'✓ Posto confermato',`${status} ${next}`,{
+   action:activity?addToCalendar(activity,pending):link('Vedi appuntamento',calendarRoute(id).slice(1)),focusTarget:activityHeadingId(id)
   });
  },
  async cancel(id){await run(()=>api(`/activities/${encodeURIComponent(id)}/cancel`,{method:'POST',body:{}}),'Prenotazione annullata.');},

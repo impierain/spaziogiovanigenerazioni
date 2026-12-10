@@ -250,7 +250,7 @@ main.addEventListener('click',async event=>{
 });
 
 const submits={
- async 'disp-add'(f,v){const a=Math.floor(new Date(`${v('date')}T${v('from')}`).getTime()/1000),b=Math.floor(new Date(`${v('date')}T${v('to')}`).getTime()/1000);if(!(b>a)){say('L’ora di fine deve essere dopo quella di inizio.');return;}await run(()=>api('/disponibilita',{method:'POST',body:{startsAt:a,endsAt:b}}),'Disponibilità segnata. Grazie!',{rerender:true});},
+ async 'disp-add'(f,v){const a=romeEpoch(v('date'),v('from')),b=romeEpoch(v('date'),v('to'));if(!(b>a)){say('L’ora di fine deve essere dopo quella di inizio.');return;}await run(()=>api('/disponibilita',{method:'POST',body:{startsAt:a,endsAt:b}}),'Disponibilità segnata. Grazie!',{rerender:true});},
  async 'joy-idea'(f,v){await run(()=>api('/proposals',{method:'POST',body:{title:v('title'),description:''}}),'La tua idea è in piazza: ora il gruppo può votarla.');},
  async 'joy-goal'(f,v){await run(async()=>{const {entry}=await api('/my/learning-journal');await api('/my/learning-journal',{method:'PUT',body:{...entry,goal:v('goal')}});},'Obiettivo salvato nel Diario Youthpass.');},
  async 'team-create'(f,v){await run(()=>api('/team-quests',{method:'POST',body:{title:v('title'),description:v('description'),needed:Number(v('needed')),xp:Number(v('xp')),badge:v('badge')}}),'Impresa pubblicata.');},

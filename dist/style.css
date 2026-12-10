@@ -595,12 +595,13 @@ html[data-theme="night"] .streak-strip small {color:#CCC;}
 .mu-task-dialog {width:min(520px,calc(100% - 24px));padding:28px;border:3px solid #111111;background:var(--paper);color:inherit;}
 .mu-task-dialog::backdrop {background:rgb(0 0 0 / .65);}
 .mu-task-dialog .mascot {margin:24px 0;background:var(--ui-surface);color:inherit;}
-.mu-task-dialog .mu-sprite {width:80px;height:80px;animation:mu-task-hop 650ms steps(4,end) 2;}
+.mu-task-dialog .mu-sprite {width:80px;height:80px;}
+.mu-task-dialog[data-state="success"] .mu-sprite {animation:mu-task-hop 420ms ease-out;}
 .mu-task-dialog form {margin-top:16px;}
 @keyframes mu-task-hop {50%{transform:translateY(-8px) rotate(-4deg);}}
 @media(max-width:1050px){.mission-board{grid-template-columns:1fr;}.mission-column{padding:16px;}}
 @media(max-width:480px){.home-hero.member-hero .hero-copy{padding:12px;}.member-hero .eyebrow{display:none;}.member-hero .hero-motto{font-size:.85rem;}.streak-strip>div,.admin-chips a{padding:8px;gap:8px;}.streak-strip strong,.admin-chips strong{font-size:1.6rem;}}
-@media(prefers-reduced-motion:reduce){.mu-task-dialog .mu-sprite{animation:none;}}
+@media(prefers-reduced-motion:reduce){.mu-task-dialog[data-state="success"] .mu-sprite{animation:none;}}
 /* I popup rimangono al centro anche dopo l’aggiornamento delle colonne. */
 .mu-task-dialog,.confirm-dialog {position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 24px);overflow:auto;}
 html[data-theme="night"] .mission-filters button:not([aria-pressed="true"]) {background:#242424!important;color:#FFFFFF!important;border-color:#999;}

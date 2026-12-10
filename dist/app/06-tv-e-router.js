@@ -86,8 +86,13 @@ async function ingressoPage(code){
  const a=r.access,mins=a.sinceMinutes;
  const dur=mins?` dopo ${mins>=60?`${Math.floor(mins/60)} h ${mins%60} min`:`${mins} min`}`:'';
  const msg=a.direction==='IN'?`Ingresso registrato. Benvenutə, ${S.me.pseudonym}!`:`Uscita registrata${dur}. A presto, ${S.me.pseudonym}!`;
- await refreshTotals();renderChrome('home');say(msg);
- return await homeMember();
+ await refreshTotals();renderChrome('home');
+ const memberHome=await homeMember();
+ if(location.hash==='#home'){
+  if(a.direction==='IN')taskFeedback('✓ Sei in sede!',msg,{action:link('Scegli una missione','missioni')});
+  else say(msg);
+ }
+ return memberHome;
 }
 async function cartello(kind){
  if(!isOrganizer())return needLogin();
@@ -167,7 +172,7 @@ async function render(focus=false){
  try{
   if(discovery)html=await home();
   else if(page==='home')html=await homeMember();
-  else if(page==='calendario')html=await calendario();
+  else if(page==='calendario')html=await calendario(detail,extra);
   else if(page==='impostazioni')html=await impostazioni();
   else if(page==='notifiche')html=await notifiche();
   else if(page==='spazio')html=await spazio();
@@ -187,7 +192,7 @@ async function render(focus=false){
   else if(page==='correggi-uscita')html=await correggiUscita();
   else if(page==='ingresso')html=await ingressoPage(detail);
   else if(page==='cartello')html=await cartello(detail);
-  else if(page==='accedi')html=accedi(detail);
+  else if(page==='accedi')html=accedi(detail,extra);
   else if(page==='imposta-password')html=await impostaPassword(detail);
   else if(page==='missioni')html=await missioni();
   else if(page==='presenze')html=await presenze();
@@ -200,7 +205,7 @@ async function render(focus=false){
   else html=title('Ops','')+failCard(e);
  }
  if(id!==renderId)return;
- main.innerHTML=(!['scopri','home','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
+ main.innerHTML=(!['scopri','home','calendario','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
  updateDateIndicators();
  if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me&&!discovery?feedbackLink+' · ':''}${privacyLink}</footer>`);
  main.removeAttribute('aria-busy');
@@ -215,7 +220,8 @@ async function render(focus=false){
   let target=page==='profilo'&&detail==='diario'?'learning-journal':page==='banca'&&(detail==='offri'?'time-offer':detail==='scambi'?'time-exchanges':null);
   if(page==='spazio'&&detail==='accesso')target='checkin-istruzioni';
   if(page==='calendario'&&detail){
-   try{target=activityHeadingId(decodeURIComponent(detail));}catch{}
+   if(detail==='filtro')target='calendar-filter-'+extra;
+   else try{target=activityHeadingId(decodeURIComponent(detail));}catch{}
   }
   const node=target&&document.getElementById(target);
   if(node){node.focus({preventScroll:true});node.scrollIntoView();}

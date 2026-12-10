@@ -1,0 +1,91 @@
+.calendar-page {
+  display: grid;
+  gap: 20px;
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  color: var(--ds-text);
+  font-size: var(--ds-control-font);
+}
+
+.cozy-theme .calendar-page :is(h1,h2,h3,p) { margin: 0; overflow-wrap: anywhere; }
+.cozy-theme .calendar-page .page-title { margin: 0; }
+.cozy-theme .calendar-card :is(h1,h3) {
+  color: inherit;
+  font-family: var(--font-body);
+  line-height: 1.15;
+}
+.calendar-detail h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); }
+
+.cozy-theme nav.calendar-filters {
+  position: static;
+  inset: auto;
+  height: auto;
+  z-index: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.calendar-filters a,
+.calendar-page :is(.calendar-back, .calendar-next, .calendar-when a) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--ds-target);
+  color: inherit;
+}
+.cozy-theme .calendar-filters a {
+  padding: 6px 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: 6px;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font-size: inherit;
+  font-weight: 650;
+}
+.cozy-theme .calendar-filters a[aria-current] {
+  background: var(--ds-hover);
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+.calendar-page a:focus-visible {
+  outline: 3px solid var(--ds-focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ds-focus-gap);
+}
+
+.calendar-list { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.calendar-card {
+  display: grid;
+  gap: 12px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--ds-border);
+  border-radius: 8px;
+  background: var(--ds-surface);
+}
+.calendar-when { display: grid; gap: 2px; color: var(--ds-muted); }
+.calendar-when time { color: var(--ds-text); font-weight: 750; }
+.calendar-when a { font-weight: 700; }
+.calendar-state { font-weight: 750; }
+.calendar-next { justify-self: start; font-weight: 750; gap: 8px; }
+.calendar-cover {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(92px, 22vw, 185px);
+  border-radius: 4px;
+  object-fit: cover;
+  object-position: center 62%;
+  image-rendering: pixelated;
+}
+.calendar-action {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--ds-border);
+}
+.calendar-page summary { min-block-size: var(--ds-target); align-content: center; }
+.calendar-page details > :not(summary) { margin-block-start: 12px; }
+.calendar-more { padding-block-start: 8px; border-block-start: 1px solid var(--ds-border); }

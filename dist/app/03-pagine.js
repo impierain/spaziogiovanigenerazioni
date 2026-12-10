@@ -188,24 +188,112 @@ async function homeMember(){
  section('Prossime attività',upcoming.length?grid(upcoming.map(a=>card(`<h3>${esc(a.name)}</h3><p>${activityDate(a.starts_at)}</p><p>${a.access_mode==='open'?'Accesso libero':a.available>0?`${a.available} posti liberi`:'Posti esauriti'}</p>${booked.has(a.id)?badge(statusText[booked.get(a.id)]):''}${activityDescription(a)}`)),'three')+link('Tutto il calendario','calendario'):card('<p>Non ci sono attività in calendario.</p>'));
 }
 
-async function calendario(){
- const [acts,mine,{meeting}]=await Promise.all([api('/activities'),S.me?api('/my/bookings'):{bookings:[]},api('/calendar/assembly')]);
+const calendarRoute=id=>`#calendario/${encodeURIComponent(id)}`;
+const activeBooking=b=>['pending','confirmed'].includes(b?.status);
+function calendarStatus(activity,booking){
+ if(booking?.attended)return 'Presenza registrata';
+ if(booking?.status==='confirmed')return 'Posto confermato';
+ if(booking?.status==='pending')return 'Richiesta in attesa di conferma';
+ if(activity.access_mode==='open')return 'Accesso libero';
+ return activity.available>0?'Su prenotazione':'Posti esauriti';
+}
+function calendarCards(activities,booked,address){
+ return `<ul class="calendar-list" role="list">${activities.map(a=>`<li><article class="calendar-card">
+  <h3>${esc(a.name)}</h3><div class="calendar-when"><p>${activityDate(a.starts_at)}</p><p>${esc(address)} · sede di riferimento</p></div>
+  <p class="calendar-state">${calendarStatus(a,booked.get(a.id))}</p>
+  <a class="calendar-next" href="${esc(calendarRoute(a.id))}" aria-label="Vedi ${esc(a.name)}">Vedi appuntamento <span aria-hidden="true">→</span></a>
+ </article></li>`).join('')}</ul>`;
+}
+
+const calendarStamp=milliseconds=>new Date(milliseconds).toISOString().replace(/[-:]|\.\d{3}/g,'');
+const calendarText=value=>String(value).replace(/[\\;,\r\n]/g,c=>c==='\r'?'':c==='\n'?'\\n':'\\'+c);
+function foldCalendarLine(line){
+ const encoder=new TextEncoder();
+ let result='', bytes=0;
+ for(const char of line){
+  const size=encoder.encode(char).length;
+  if(bytes+size>75){result+='\r\n ';bytes=1;}
+  result+=char;bytes+=size;
+ }
+ return result;
+}
+function addToCalendar({id,name,starts_at},pending=false){
+ const eventName=pending?`[In attesa di conferma] ${name}`:name;
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CCA SIEMMU//Calendario//IT','BEGIN:VEVENT',
+  `UID:${encodeURIComponent(id)}@${location.hostname}`,`DTSTAMP:${calendarStamp(Date.now())}`,
+  `DTSTART:${calendarStamp(starts_at*1000)}`,`SUMMARY:${calendarText(eventName)}`,
+  `URL:${location.origin}/${calendarRoute(id)}`,...(pending?['STATUS:TENTATIVE']:[]),'END:VEVENT','END:VCALENDAR'];
+ return `<a class="btn" download="cca-siemmu.ics" href="data:text/calendar;charset=utf-8,${esc(encodeURIComponent(lines.map(foldCalendarLine).join('\r\n')+'\r\n'))}">Aggiungi al calendario</a>`;
+}
+
+async function calendarActivity(a,booking,address){
+ const open=a.access_mode==='open',active=activeBooking(booking),started=a.starts_at<=Date.now()/1000;
+ const today=romeDate.format(a.starts_at*1000)===romeDate.format(new Date());
+ const confirmed=booking?.status==='confirmed';
+ let action='',next='';
+ if(started&&today&&S.me&&(open||confirmed)){
+  const presence=await api('/checkin').catch(()=>null);
+  if(presence?.inside)next='Il tuo ingresso in sede è già registrato.';
+  else{next='Registra l’ingresso quando sei fisicamente in sede.';action=btn('Registra il tuo ingresso','checkin');}
+ }else if(started)next='L’appuntamento è già iniziato.';
+ else if(open||active){
+  next=open?'Puoi venire senza prenotare.':confirmed?'Il tuo posto è riservato.':'Puoi salvare un promemoria mentre aspetti la conferma.';
+  action=addToCalendar(a,booking?.status==='pending');
+ }else if(a.available>0){
+  next='Un referente ti confermerà il posto.';
+  action=S.me?btn('Prenota un posto','reserve',a.id):link('Accedi per prenotare',`accedi/calendario/${encodeURIComponent(a.id)}`);
+ }else next='Al momento tutti i posti sono occupati.';
+ const other=[a.verification_rule&&S.me?`<p><strong>Come viene registrata la partecipazione</strong><br>${esc(a.verification_rule)}</p>`:'',
+  !open?`<p>${Math.max(0,a.available)} posti liberi su ${a.capacity}.</p>`:'',
+  a.public_event?'<p>Evento aperto al pubblico.</p>':'',
+  S.me?.interests?.includes(a.path)?'<p>Consigliato per i tuoi interessi.</p>':'',
+  booking?.status==='declined'?'<p>La richiesta precedente non è stata accettata.</p>':'',
+  active?btn('Annulla prenotazione','cancel',a.id,{secondary:true}):'',
+  !S.me&&a.public_event&&!open?`<p><a href="mailto:spaziogiovanigenerazioni@gmail.com?subject=${encodeURIComponent(a.name)}">Chiedi come partecipare</a></p>`:'',
+  S.me?'<p><a href="#spazio/accesso">Come registrare l’ingresso in sede</a></p>':''].filter(Boolean).join('');
+ return `<div class="calendar-page"><a class="calendar-back" href="#calendario">← Tutti gli appuntamenti</a>
+  <article class="calendar-card calendar-detail" data-calendar-start="${a.starts_at}">
+   <h1 id="${esc(activityHeadingId(a.id))}" tabindex="-1">${esc(a.name)}</h1>
+   <img class="calendar-cover" src="art/paesaggi/borgo-v2-giorno.webp" alt="" width="1536" height="1024" decoding="async">
+   <div class="calendar-when"><p>${activityDate(a.starts_at)}</p><p><strong>Sede di riferimento</strong> · ${esc(address)}</p><p><a href="${esc(venueDirections(address))}">Indicazioni stradali</a></p></div>
+   <p class="calendar-state">${calendarStatus(a,booking)}</p>
+   ${a.description?activityDescription(a):''}
+   ${other?`<details class="disclosure"><summary>Altro</summary>${other}</details>`:''}
+   <div class="calendar-action"><p>${esc(next)}</p>${action}</div>
+  </article></div>`;
+}
+
+async function calendario(detail,filter){
+ const isDetail=detail&&detail!=='filtro';
+ const [acts,mine,details,assemblyInfo]=await Promise.all([
+  api('/activities'),S.me?api('/my/bookings'):{bookings:[]},visitInfo(),isDetail?null:api('/calendar/assembly').catch(()=>null)
+ ]);
  const booked=new Map(mine.bookings.map(b=>[b.activityId,b]));
- const list=acts.activities;
- const body=list.length?grid(list.map(a=>{
-  const b=booked.get(a.id),active=b&&['pending','confirmed'].includes(b.status);
-  let action='';
-  if(a.access_mode==='open')action='<p>Puoi presentarti direttamente.</p>';
-  else if(!S.me)action=link('Accedi per prenotare','accedi')+(a.public_event?' <a href="mailto:spaziogiovanigenerazioni@gmail.com">Chiedi come partecipare</a>':'');
-  else if(active)action=`${badge(statusText[b.status])}<div class="row">${btn('Annulla prenotazione','cancel',a.id,{secondary:true})}</div>`;
-  else if(a.available<=0)action=badge('Posti esauriti');
-  else action=btn('Prenota un posto','reserve',a.id)+(b&&b.status==='declined'?`<p class="muted">La richiesta precedente è stata rifiutata.</p>`:'');
-  const rec=S.me&&a.path&&(S.me.interests||[]).includes(a.path);
-  return card(`${rec?`<p>${badge('Consigliata per te')}</p>`:''}<h3 id="${esc(activityHeadingId(a.id))}" tabindex="-1">${esc(a.name)}</h3><p><strong>${activityDate(a.starts_at)}</strong></p><p>${activityBadges(a)}</p>${a.access_mode==='open'?'':`<p>${Math.max(0,a.available)} posti liberi su ${a.capacity}</p>`}${activityDescription(a)}<p class="muted">${esc(a.verification_rule)}</p>${action}`);
- }),'two'):card('<h3>Ancora nulla in calendario</h3><p>I referenti pubblicheranno qui le prossime attività.</p>');
- const assemblyCard=meeting?.startsAt>Date.now()/1000?section('Prossima assemblea',card(`<h3>Assemblea dei giovani</h3><p><strong>${dateLong(meeting.startsAt)}</strong></p><p>${esc(meeting.location)}</p><p class="meeting-notes">${esc(meeting.agenda)}</p>${S.me?link('Assemblea e decisioni','assemblea'):''}`)):section('Assemblea',card('<p>La prossima convocazione sarà pubblicata qui.</p>'));
- return title('Calendario','Per le attività ad accesso libero puoi presentarti direttamente. Dove serve una prenotazione, un referente conferma il posto.')+assemblyCard+section('Prossime attività',body)+
-  (S.me?section('Come funziona',card('<p>Quando prenoti, il posto resta riservato finché un referente decide. Alla fine il referente verifica di persona la tua presenza e ti assegna XP e Tumazzi.</p>')):'');
+ const address=details?.address?.trim()||venueAddress;
+ if(isDetail){
+  let id;
+  try{id=decodeURIComponent(detail);}catch{}
+  const activity=acts.activities.find(a=>a.id===id);
+  return activity?calendarActivity(activity,booked.get(id),address):title('Appuntamento non disponibile','')+card(link('Torna al calendario','calendario'));
+ }
+ const filters=[['tutti','Tutti'],['liberi','Accesso libero'],...(S.me?[['miei','Le mie prenotazioni']]:[])];
+ const active=filters.some(([key])=>key===filter)?filter:'tutti';
+ const matches=a=>active==='liberi'?a.access_mode==='open':active==='miei'?activeBooking(booked.get(a.id))||booked.get(a.id)?.attended:true;
+ const now=Date.now()/1000,today=romeDate.format(now*1000);
+ const current=a=>romeDate.format(a.starts_at*1000)>=today;
+ const upcoming=acts.activities.filter(a=>current(a)&&matches(a));
+ const earlier=acts.activities.filter(a=>!current(a)&&matches(a)).reverse();
+ const meeting=assemblyInfo?.meeting;
+ const assembly=meeting?.startsAt>now?`<p>${activityDate(meeting.startsAt)} · ${esc(meeting.location)}</p><p class="meeting-notes">${esc(meeting.agenda)}</p>`:'<p>La prossima convocazione sarà pubblicata qui.</p>';
+ return `<div class="calendar-page">${title('Calendario','')}
+  <nav class="calendar-filters" aria-label="Filtra gli appuntamenti">${filters.map(([key,label])=>`<a id="calendar-filter-${key}" ${active===key?'aria-current="true"':''} href="#calendario/filtro/${key}">${label}</a>`).join('')}</nav>
+  <section aria-labelledby="calendar-upcoming"><h2 id="calendar-upcoming">Prossime attività</h2>${upcoming.length?calendarCards(upcoming,booked,address):'<p>Nessun prossimo appuntamento con questa scelta.</p>'}</section>
+  <details class="disclosure calendar-more"><summary>Altro</summary>
+   ${earlier.length?`<h2>Appuntamenti passati</h2>${calendarCards(earlier,booked,address)}`:''}
+   <h2>Assemblea dei giovani</h2>${assembly}${S.me?'<a href="#assemblea">Assemblea e decisioni</a>':''}
+   <h2>Come partecipare</h2><p>Se l’accesso è libero, puoi venire direttamente. Quando serve prenotare, un referente conferma il posto.</p>
+   <a href="#spazio/accesso">Come registrare l’ingresso in sede</a>
+  </details></div>`;
 }
 
 async function spazio(){

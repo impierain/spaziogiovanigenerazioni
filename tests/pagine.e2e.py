@@ -264,6 +264,53 @@ def check_calendar(page):
     expect(page.get_by_role('button', name='Prenota un posto')).to_be_visible()
 
 
+def check_community(page):
+    page.set_viewport_size({'width': 320, 'height': 844})
+    page.goto(f'{BASE}/#comunita')
+    overview = page.locator('.community-page')
+    proposals = overview.get_by_role('region', name='Idee e proposte')
+    assembly = overview.get_by_role('region', name='Assemblea e decisioni')
+    expect(proposals.get_by_text('1 proposta aperta', exact=True)).to_be_visible()
+    expect(assembly.get_by_text('Sede di prova', exact=True)).to_be_visible()
+    expect(assembly.locator('time')).to_be_visible()
+    expect(overview.get_by_text('Organizziamo il prossimo laboratorio.')).to_have_count(0)
+    expect(page.locator('#journey-bar')).to_have_count(0)
+    expect(page.locator('#wallet-link')).to_be_hidden()
+    primary = overview.get_by_role('link', name='Apri le proposte')
+    expect(overview.locator('.btn:visible')).to_have_count(1)
+    assert primary.bounding_box()['height'] >= 48
+    for scheme in ('light', 'dark'):
+        page.emulate_media(color_scheme=scheme)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        foreground, background = primary.evaluate('el => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]')
+        assert contrast(foreground, background) >= 4.5
+
+    more = overview.locator('details')
+    for link in more.locator('a').all():
+        expect(link).to_be_hidden()
+    summary = more.get_by_text('Altro', exact=True)
+    summary.press('Enter')
+    assert summary.bounding_box()['height'] >= 44
+    expect(more.get_by_role('link', name=re.compile('Banca del tempo'))).to_be_visible()
+    for link in more.get_by_role('link').all():
+        assert link.bounding_box()['height'] >= 44
+    assert more.get_by_role('link').count() == 5
+
+    primary.click()
+    expect(page.get_by_role('heading', name='Proposte e consultazioni', level=1)).to_be_visible()
+    expect(page.get_by_role('heading', name='Laboratorio di quartiere')).to_be_visible()
+    page.locator('#nav').get_by_role('link', name='Comunità').click()
+    page.get_by_role('link', name='Vedi l’assemblea').click()
+    expect(page.get_by_role('heading', name='Assemblea e decisioni', level=1)).to_be_visible()
+    expect(page.get_by_text('Organizziamo il prossimo laboratorio.', exact=True)).to_be_visible()
+
+    page.route('**/api/calendar/assembly', lambda route: route.fulfill(json={'meeting': None}))
+    page.route('**/api/proposals', lambda route: route.fulfill(json={'proposals': []}))
+    page.locator('#nav').get_by_role('link', name='Comunità').click()
+    expect(assembly.get_by_text('Nessun incontro in programma.')).to_be_visible()
+    expect(proposals.get_by_text('Nessuna proposta aperta', exact=True)).to_be_visible()
+
+
 def check_missions(page, organizer):
     page.set_viewport_size({'width': 320, 'height': 844})
     page.goto(f'{BASE}/#missioni')
@@ -330,6 +377,10 @@ for m, t in tokens.items():
     sql += f"INSERT INTO sessions (token_hash,member_id,expires_at) VALUES ('{hashlib.sha256(t.encode()).hexdigest()}','{m}',unixepoch()+3600);"
 sql += "INSERT INTO accessi (id,member_id,direction,at,source) VALUES (901,'socio','IN',unixepoch()-30000,'pannello'),(902,'socio','OUT',unixepoch()-22800,'pannello');INSERT INTO auto_checkouts (out_id,in_id,member_id,estimated_at) VALUES (902,901,'socio',unixepoch()-22800);"
 sql += "INSERT INTO activities (id,name,starts_at,capacity,status,verification_rule) VALUES ('att1','Serata giochi',unixepoch()+86400,10,'published','Presenza');"
+sql += """INSERT INTO proposals (member_id,title,status) VALUES
+  ('referente','Laboratorio di quartiere','open'),('socio','Proposta conclusa','declined');
+  INSERT INTO app_settings (key,text_value) VALUES ('next_assembly',json_object(
+   'startsAt',unixepoch()+86400,'location','Sede di prova','agenda','Organizziamo il prossimo laboratorio.'));"""
 sql += """INSERT INTO chore_types (id,name,description,path,xp,cheese,active) VALUES
   ('e2e-tavolo','Montare il tavolo','Prepara il tavolo per il laboratorio.','solidarieta',24,2,1),
   ('e2e-legacy','Riordinare la mensola','Rimetti a posto i materiali.','solidarieta',20,1,1);
@@ -348,7 +399,7 @@ try:
         sys.exit('wrangler dev non risponde')
 
     # pagina → testo che deve comparire
-    member_pages = {'home': 'Orari della sede', 'calendario': 'Serata giochi', 'missioni': 'Missioni', 'comunita': 'Proposte e consultazioni',
+    member_pages = {'home': 'Orari della sede', 'calendario': 'Serata giochi', 'missioni': 'Missioni', 'comunita': 'Idee e proposte',
                     'profilo': 'Il mio personaggio', 'impostazioni': 'Elimina il mio account', 'notifiche': 'Notifiche', 'privacy': 'privacy'}
     organizer_pages = {'referenti': 'In sede adesso', 'referenti/soci': 'Soci', 'referenti/attivita': 'Prossima assemblea',
                        'referenti/gioco': 'Da verificare', 'referenti/sede': 'Prima visita', 'impostazioni': 'Tag NFC all’ingresso'}
@@ -482,8 +533,8 @@ try:
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
         ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
         check_calendar(ctx.new_page())
+        check_community(ctx.new_page())
         check_presence(ctx.new_page(), 'scopri/presenza', 'discover-presence-action')
-        check_presence(ctx.new_page(), 'home', 'member-presence-action')
         page = ctx.new_page()
         page.goto(f'{BASE}/#disponibilita')
         mine = page.locator('#availability-mine-summary')
@@ -495,6 +546,11 @@ try:
         removed.get_by_role('button', name='Va bene').click()
         expect(mine).to_have_text('Le mie disponibilità (0)')
         expect(mine).to_be_focused()
+        ctx.close()
+        # Account separato: due registrazioni uguali nello stesso secondo vengono scartate.
+        ctx = browser.new_context(service_workers='block')
+        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['referente'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        check_presence(ctx.new_page(), 'home', 'member-presence-action')
         ctx.close()
         browser.close()
 finally:

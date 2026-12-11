@@ -241,7 +241,7 @@ async function render(focus=false){
   else html=title('Ops','')+failCard(e);
  }
  if(id!==renderId)return;
- main.innerHTML=(!['scopri','home','calendario','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
+ main.innerHTML=(!['scopri','home','calendario','comunita','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
  updateDateIndicators();
  if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me&&!discovery&&!memberTaskRoute()?feedbackLink+' · ':''}${privacyLink}</footer>`);
  main.removeAttribute('aria-busy');

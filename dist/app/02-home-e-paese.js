@@ -41,8 +41,8 @@ function renderChrome(active){
  const gear=document.querySelector('#settings-link');
  if(gear){gear.hidden=!showMemberControls;if(!gear.innerHTML.includes('svg'))gear.innerHTML=gearIcon();if(active==='impostazioni')gear.setAttribute('aria-current','page');else gear.removeAttribute('aria-current');}
  const wallet=document.querySelector('#wallet-link');
- wallet.hidden=!showMemberControls;
- if(showMemberControls){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
+ wallet.hidden=!showMemberControls||active==='comunita';
+ if(!wallet.hidden){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
 }
 
 /* ---- orari, stato live, albero, festa ---- */
@@ -170,16 +170,43 @@ function timeBankCard(){
 }
 async function comunita(){
  if(!S.me)return needLogin();
- const [tr,prop]=await Promise.all([api('/trophies').catch(()=>({trophies:[]})),api('/proposals').catch(()=>({proposals:[]}))]);
- const got=tr.trophies.filter(t=>t.earned).length;
- const open=prop.proposals.filter(p=>p.status==='open').length;
- return title('Comunità','Scambia competenze, porta un’idea e partecipa alle decisioni dello spazio.')+
- section('Partecipa alla vita dello spazio',grid([
-  card('<span class="eyebrow">DECIDERE INSIEME</span><h3>Assemblea e decisioni</h3><p>Il prossimo incontro, l’ordine del giorno e le decisioni prese insieme.</p>'+link('Vai all’assemblea','assemblea')),
-  card(`<span class="eyebrow">LE IDEE DEL GRUPPO</span><h3>Proposte e consultazioni</h3><p>${open} proposte aperte. Proponi un’attività o indica le idee che ti interessano.</p>${link('Proponi e vota','proposte')}`)
- ],'two'))+
- section('Scambi e ricompense',`<div class="support-links"><a href="#banca">Banca del tempo: offri o chiedi un’ora →</a><a href="#mercato">Il mercato →</a><a href="#putia">A Putìa · ${tumazzi(S.totals.cheese)} →</a></div>`)+
- section('Il mio percorso',`<div class="support-links"><a href="#trofei">Trofei · ${got}/${tr.trophies.length} →</a><a href="#presenze">Le mie statistiche →</a></div>`);
+ const [proposals,assembly,trophies]=await Promise.all([
+  api('/proposals').catch(()=>null),api('/calendar/assembly').catch(()=>null),api('/trophies').catch(()=>null)
+ ]);
+ const open=proposals?.proposals.filter(p=>p.status==='open').length;
+ const proposalCount=open===undefined?'':open===0?'Nessuna proposta aperta':open===1?'1 proposta aperta':`${open} proposte aperte`;
+ const meeting=assembly?.meeting;
+ const upcoming=meeting?.startsAt>Date.now()/1000;
+ const earned=trophies?.trophies.filter(t=>t.earned).length;
+ return `<div class="community-page">
+  <header><h1>Comunità</h1></header>
+  <section class="community-card" aria-labelledby="community-proposals">
+   <h2 id="community-proposals">Idee e proposte</h2>
+   ${proposalCount?`<p><strong>${proposalCount}</strong></p>`:''}
+   <p>Proponi un’idea per lo spazio o vota quelle dei soci.</p>
+   <a class="btn" href="#proposte">Apri le proposte</a>
+  </section>
+  <section class="community-card" aria-labelledby="community-assembly">
+   <h2 id="community-assembly">Assemblea e decisioni</h2>
+   ${upcoming?`<p>${activityDate(meeting.startsAt)}</p><p>${esc(meeting.location)}</p>`:
+    `<p>${assembly?'Nessun incontro in programma.':'La data del prossimo incontro non è disponibile.'}</p>`}
+   <a class="community-link" href="#assemblea">Vedi l’assemblea <span aria-hidden="true">→</span></a>
+  </section>
+  <details class="community-card community-more disclosure">
+   <summary>Altro</summary>
+   <h2>Scambi e ricompense</h2>
+   <ul role="list">
+    <li><a class="community-link" href="#banca">Banca del tempo <span aria-hidden="true">→</span></a></li>
+    <li><a class="community-link" href="#mercato">Il mercato <span aria-hidden="true">→</span></a></li>
+    <li><a class="community-link" href="#putia">A Putìa · ${tumazzi(S.totals.cheese)} <span aria-hidden="true">→</span></a></li>
+   </ul>
+   <h2>Il mio percorso</h2>
+   <ul role="list">
+    <li><a class="community-link" href="#trofei">Trofei${trophies?` · ${earned}/${trophies.trophies.length}`:''} <span aria-hidden="true">→</span></a></li>
+    <li><a class="community-link" href="#presenze">Le mie statistiche <span aria-hidden="true">→</span></a></li>
+   </ul>
+  </details>
+ </div>`;
 }
 async function trofei(){
  if(!S.me)return needLogin();

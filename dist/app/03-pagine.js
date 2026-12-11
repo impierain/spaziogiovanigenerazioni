@@ -170,8 +170,7 @@ async function homeMember(){
   ['Trofei','trofei'],['Ricompense e Tumazzi','putia']
  ]);
  const communityLinks=memberLinks([
-  ['Missioni','missioni'],['Prossime attività','calendario'],['Banca del tempo','banca'],
-  ['Proposte e voti','proposte'],['Assemblea e decisioni','assemblea'],['Prima visita e informazioni sulla sede','spazio']
+  ['Banca del tempo','banca'],['Proposte e voti','proposte'],['Assemblea e decisioni','assemblea']
  ]);
  const settings=memberLinks([
   [S.unread?`Notifiche da leggere (${S.unread})`:'Notifiche','notifiche'],['Impostazioni','impostazioni'],
@@ -181,7 +180,7 @@ async function homeMember(){
   ['Area referenti','referenti'],['Prenotazioni e presenze agli eventi','referenti/attivita'],
   ['Convalida missioni','referenti/missioni'],['Soci e inviti','referenti/soci'],
   ['Ingressi e uscite','referenti/presenze'],['Consegna ricompense','referenti/putia'],
-  ['Convocazioni e decisioni','referenti/assemblea'],['Informazioni della sede','referenti/sede'],
+  ['Convocazioni e decisioni','referenti/assemblea'],['Modifica le informazioni della sede','referenti/sede'],
   ['Statistiche della sede','referenti/statistiche']
  ])):'';
  const extras=(window.CCAJoy?.homePanel()||'')+monthlyGoal(community?.monthlyGoal);
@@ -191,7 +190,7 @@ async function homeMember(){
   <details class="member-more disclosure" id="member-more">
    <summary>Altro</summary>
    ${memberOptions('member-personal','Il mio profilo e il mio percorso',personal)}
-   ${memberOptions('member-community','Attività e comunità',communityLinks)}
+   ${memberOptions('member-community','Scambi, proposte e assemblea',communityLinks)}
    ${extras?memberOptions('member-extras','Idee e iniziative della comunità',extras):''}
    ${memberOptions('member-settings','Notifiche e impostazioni',settings+notificationHelp+push+aula)}
    ${staff}

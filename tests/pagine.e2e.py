@@ -42,6 +42,7 @@ def check_chrome(page, who):
     if who:
         page.get_by_role('heading', name='Area Soci', exact=True).wait_for()
         more = page.locator('#member-more')
+        expect(more.locator('a[href="#missioni"], a[href="#calendario"], a[href="#spazio"], [data-action="reserve"]')).to_have_count(0)
         profile = more.get_by_role('link', name='Profilo e avatar', include_hidden=True)
         expect(profile).to_be_hidden()
         expect(page.locator('#journey-bar, #feedback-box, dialog[open]')).to_have_count(0)
@@ -203,7 +204,10 @@ def check_presence(page, route, action_id):
     checkin = page.get_by_role('dialog', name='✓ Sei in sede!')
     expect(checkin).to_be_visible()
     assert page.request.get(f'{BASE}/api/checkin').json()['inside']
-    checkin.get_by_role('button', name='Chiudi').press('Enter')
+    if route == 'home':
+        expect(checkin.get_by_role('link', name='Scegli una missione')).to_have_count(0)
+        expect(checkin).to_contain_text('puoi registrare l’uscita da questa pagina')
+    checkin.get_by_role('button', name='Va bene' if route == 'home' else 'Chiudi').press('Enter')
     expect(action).to_have_text('Registra uscita')
     expect(action).to_be_focused()
     action.press('Enter')

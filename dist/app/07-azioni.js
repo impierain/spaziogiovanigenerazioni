@@ -190,6 +190,10 @@ const actions={
   const route=location.hash,fromMember=control?.id==='member-presence-action';
   const ok=await run(()=>api('/checkin',{method:'POST',body:{direction:'IN'}}),fromMember?null:'Check-in registrato.');
   if(!ok||route!==location.hash)return;
+  if(fromMember){
+   taskFeedback('✓ Sei in sede!','Ingresso registrato. Quando vai via, puoi registrare l’uscita da questa pagina.',{focusTarget:control.id});
+   return;
+  }
   if(main.querySelector('.mission-task-page')){
    const running=main.querySelector('[aria-labelledby="mission-running"] .mission-task');
    const popup=taskFeedback('✓ Sei in sede!',running?'Quando hai finito, invia la missione al referente.':'Puoi scegliere una missione dal catalogo.');
@@ -198,7 +202,7 @@ const actions={
    const event=main.querySelector('.calendar-detail h1');
    taskFeedback('✓ Sei in sede!',event?'Ingresso registrato. Per la presenza all’appuntamento, rivolgiti a chi lo organizza.':'Ingresso registrato. Se ti va, puoi scegliere una missione da fare in sede.',event?{focusTarget:event.id}:{action:link('Scegli una missione','missioni'),focusTarget:control?.id});
   }
-  if(!fromMember)window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);
+  window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);
  },
  print:()=>window.print(),
  async copy(id){try{await navigator.clipboard.writeText(id);say('Link copiato.');}catch{window.prompt('Copia il link:',id);}},

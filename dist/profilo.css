@@ -1,0 +1,61 @@
+.profile-page {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 41rem;
+  margin-inline: auto;
+  color: var(--ds-text);
+  font-size: var(--ds-control-font);
+}
+.cozy-theme .profile-page :is(h1, h2) { color: inherit; font-family: var(--font-body); }
+.profile-panel {
+  margin: 0;
+  padding-inline: clamp(14px, 3vw, 22px);
+  border: 1px solid var(--ds-border);
+  border-radius: 8px;
+  background: var(--ds-surface);
+  overflow-wrap: anywhere;
+}
+.profile-overview {
+  display: grid;
+  gap: 10px;
+  padding-block: 16px;
+}
+body.cozy-theme .profile-overview .avatar { inline-size: 88px; block-size: 88px; }
+.profile-overview .profile-sharing { margin: 0; border-top: 1px solid var(--ds-border); }
+.profile-panel summary { min-block-size: var(--ds-target); align-content: center; font-size: inherit; }
+details.profile-panel > :last-child:not(summary) { margin-block-end: 14px; }
+.profile-links { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.cozy-theme main .profile-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--ds-target);
+  color: var(--ds-text);
+  font-weight: 700;
+}
+.cozy-theme main .profile-trophy {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 64px;
+  padding: 8px 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: 6px;
+  background: var(--ds-hover);
+  color: var(--ds-text);
+  text-decoration: none;
+}
+.profile-trophy:hover strong, .profile-trophy:focus-visible strong { text-decoration: underline; }
+.profile-trophy > span { min-inline-size: 0; }
+.cozy-theme .profile-trophy :is(svg,img) { display: block; inline-size: 100%; block-size: auto; }
+.profile-trophy-caption { display: block; font-size: 1rem; }
+.profile-page a:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 3px; }
+.profile-skills { margin: 0; padding: 0; list-style: none; }
+.profile-skills li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-block: 8px; }
+.profile-skills li + li { border-top: 1px solid var(--ds-border); }
+.profile-skills span { color: var(--ds-muted); }
+.profile-page .learning-journal { margin-block-start: 4px; padding: 0; border: 0; box-shadow: none; }
+.profile-page .learning-journal form { display: grid; gap: 12px; }
+.profile-page .learning-journal textarea { min-block-size: 90px; }
+.joy-decoration-picks button[aria-pressed="true"] { border-color: var(--ds-focus); text-decoration: underline; }

@@ -129,9 +129,8 @@ async function presenze(){
  section('Il mio livello',card(profileChip()+btn('Condividi progressi','share-progress')))+
  section('In breve',grid([
   card(`<span class="metric">${stats.visits}</span><h3>Visite</h3><p>${stats.insideNow?badge('Sei dentro adesso'):'Negli ultimi 12 mesi'}</p>`),
-  card(`<span class="metric">${stats.hours}</span><h3>Ore in sede</h3><p>${stats.visits?`Media ${duration(stats.avgVisitMinutes)} a visita`:'Appena inizi a venire, le conteremo qui.'}</p>`),
-  window.CCAJoy?.weeklyPanel()||card('<h3>Fiamma della Settimana</h3><p>Partecipa a un’attività o contribuisci una volta a settimana.</p>')
- ]))+
+  card(`<span class="metric">${stats.hours}</span><h3>Ore in sede</h3><p>${stats.visits?`Media ${duration(stats.avgVisitMinutes)} a visita`:'Appena inizi a venire, le conteremo qui.'}</p>`)
+ ],'two'))+
  section('I miei guadagni',grid([
   card(`<span class="metric">${t.xp}</span><h3>XP</h3><p>${stats.activitiesAttended} attività · ${stats.choresVerified} missioni verificate</p>`),
   card(`<span class="metric">${t.cheese}</span><h3>Tumazzi guadagnati</h3><p>Il saldo disponibile tiene conto dei premi già riscattati nella Putìa.</p>`)
@@ -158,7 +157,7 @@ function learningJournal(entry){
 async function journalCard(){
  try{
   const {entry}=await api('/my/learning-journal');
-  return card(learningJournal(entry),'learning-journal');
+  return `<div class="learning-journal">${learningJournal(entry)}</div>`;
  }catch(e){
   if(e.status===401)throw e;
   return failCard(e);
@@ -263,18 +262,53 @@ if('serviceWorker' in navigator){
  navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='cca-open'){try{const h=new URL(e.data.url).hash;if(h)location.hash=h;else render();}catch{}}});
 }
 
-async function profilo(){
+function profileTrophies(personal,badges){
+ const own=personal.filter(t=>t.earned);
+ const team=badges.map(b=>({id:teamTrophyId(b.quest_id),name:b.name,awardedAt:b.awarded_at,team:true}));
+ const latest=[...own,...team].reduce((last,t)=>!last||t.awardedAt>last.awardedAt?t:last,null);
+ return latest?`<a class="profile-trophy" href="#trofei/${encodeURIComponent(latest.id)}">
+  <span aria-hidden="true">${latest.team?pixelIcon(shapes.star):trophyArt(latest)}</span>
+  <span><span class="profile-trophy-caption">Ultimo trofeo ottenuto</span><strong>${esc(latest.name)}</strong></span>
+  <span aria-hidden="true">→</span>
+ </a>`:'<a class="profile-text-link" href="#trofei">I miei trofei <span aria-hidden="true">→</span></a>';
+}
+async function profilo(diaryOpen=false){
  if(!S.me)return needLogin();
- const [prog,types,journal,streak]=await Promise.all([api('/my/progress').catch(()=>({counts:{}})),api('/chore-types').catch(()=>({types:[]})),journalCard(),getStreaks()]);
+ const [progress,journal,trophies,adventures]=await Promise.all([
+  api('/my/progress').catch(()=>null),journalCard(),api('/trophies').catch(()=>null),api('/team-quests').catch(()=>null)
+ ]);
  const mine=S.me.interests||[];
  const interestsForm=`<p class="muted">Scegli cosa ti piace: ti consigliamo missioni e attività.</p><fieldset><legend>Percorsi</legend>${PATHS.map(([id,name])=>`<label><input type="checkbox" name="interest" value="${id}" ${mine.includes(id)?'checked':''}> ${esc(name)}</label>`).join('')}</fieldset>`;
- return title('Profilo','Il tuo personaggio e il tuo percorso.')+
- `<p class="subpage-back"><a class="btn secondary" href="#impostazioni">${gearIcon()} Impostazioni: account, notifiche, privacy</a></p>`+
- section('Il mio personaggio',card(profileChip()+`<div class="stat-figure">${pixelIcon(cheese)}<strong>${tumazzi(S.totals.cheese)}</strong></div><div class="support-links"><a href="#presenze">Le mie statistiche →</a></div><details class="disclosure profile-sharing"><summary>Condividi il tuo percorso</summary>${btn('Crea la mia card ↗','share-progress','',{extra:'aria-label="Crea e condividi la mia card dei progressi"'})}<p class="muted">Crea una card chibi con il tuo avatar, il livello e gli XP. Nome ed email restano privati.</p></details>`,'profile-overview'))+
- streakPanel(streak)+section('Le mie missioni',card('<div class="support-links">'+link('Apri le mie missioni','missioni')+link('I miei trofei','trofei')+'</div>'))+section('Diario di apprendimento Youthpass',journal,'','learning-journal')+
- skillPath(prog.counts,types.types.filter(t=>t.active))+
- section('I miei interessi',form('interests',interestsForm,'Salva interessi'))+
- (window.CCAJoy?.decorations()||'');
+ const skills=progress?`<ul class="profile-skills" role="list">${PATHS.map(([id,name])=>{
+  const count=progress.counts[id]||0;
+  return `<li><strong>${esc(name)}</strong><span>${count} ${count===1?'esperienza verificata':'esperienze verificate'}</span></li>`;
+ }).join('')}</ul>`:'<p>Il riepilogo delle competenze non è disponibile al momento.</p>';
+ return `<div class="profile-page"><header><h1>Profilo</h1></header>
+  <section class="profile-panel profile-overview" aria-labelledby="profile-character">
+   <h2 id="profile-character">Il mio personaggio</h2>
+   ${profileChip({compact:true})}
+   <div class="stat-figure">${pixelIcon(cheese)}<strong>${tumazzi(S.totals.cheese)}</strong></div>
+   ${profileTrophies(trophies?.trophies??[],adventures?.badges??[])}
+   <div class="profile-links">
+    <a class="profile-text-link" href="#presenze">Le mie statistiche <span aria-hidden="true">→</span></a>
+    <a class="profile-text-link" href="#impostazioni/avatar">Modifica personaggio <span aria-hidden="true">→</span></a>
+   </div>
+   <details class="disclosure profile-sharing"><summary>Condividi il tuo percorso</summary>
+    ${btn('Crea la mia card ↗','share-progress','',{extra:'aria-label="Crea e condividi la mia card dei progressi"'})}
+    <p class="muted">Crea una card chibi con il tuo avatar, il livello e gli XP. Nome ed email restano privati.</p>
+   </details>
+  </section>
+  <details class="disclosure profile-panel" id="learning-journal"${diaryOpen?' open':''}>
+   <summary id="learning-journal-title">Diario di apprendimento Youthpass</summary>${journal}
+  </details>
+  <details class="disclosure profile-panel">
+   <summary>Percorso delle competenze</summary>${skills}
+   <a class="profile-text-link" href="#presenze/competenze">Vedi il percorso completo <span aria-hidden="true">→</span></a>
+  </details>
+  <details class="disclosure profile-panel">
+   <summary>I miei interessi</summary>${form('interests',interestsForm,'Salva interessi',{cls:'plain'})}
+  </details>
+ </div>`;
 }
 
 /* ---- impostazioni (account, notifiche, app, privacy, sede) ---- */
@@ -289,7 +323,7 @@ async function sedeCards(){
  const siteCard=window.qrcode?card(`${qrSvg(siteUrl,'QR code del sito')}<p>Per chiunque: apre il sito senza account e mostra calendario, spazio, orari e attività. Chi ha un account può accedere da lì.</p><p class="muted">${esc(siteUrl)}</p><div class="row">${link('Stampa il cartello','cartello/sito')}${btn('Copia il link','copy',siteUrl,{secondary:true})}</div>`):'';
  return section('QR d’ingresso',qrCard)+section('Tag NFC all’ingresso',nfcCard)+(siteCard?section('QR del sito, per tutti',siteCard):'');
 }
-async function impostazioni(){
+async function impostazioni(avatarOpen=false){
  if(!S.me)return needLogin();
  const {avatarSpecies:species,avatarColor:color}=S.me;
  const picker=`<fieldset><legend>Avatar</legend><div class="animal-picker">${Object.entries(animals).map(([id,a])=>`<label><input type="radio" name="species" value="${id}" ${id===species?'checked':''}>${avatar(id,color)}<span>${a.name}</span></label>`).join('')}</div></fieldset><fieldset><legend>Colore</legend><div class="swatches">${Object.entries(avatarColors).map(([id,[name,hex]])=>`<label><input type="radio" name="color" value="${id}" ${id===color?'checked':''}><span class="swatch" style="background:${hex}"></span><span class="swatch-name">${name}</span></label>`).join('')}</div></fieldset>`;
@@ -302,7 +336,7 @@ async function impostazioni(){
   form('changepw','<h3>Cambia password</h3>'+field('current','Password attuale','password','required autocomplete="current-password"')+field('next','Nuova password (almeno 10 caratteri)','password','required minlength="10" autocomplete="new-password"'),'Cambia password')
  ],'two'))+
  section('Notifiche',await pushCard()+await aulaCard(true))+
- section('App e aspetto',install+card(`<fieldset class="theme-choice"><legend>Tema</legend>${[['auto','Come il telefono'],['day','Chiaro'],['night','Scuro']].map(([v,l])=>`<label><input type="radio" name="theme-mode" value="${v}" ${themeMode()===v?'checked':''}> ${l}</label>`).join('')}</fieldset><p class="muted">«Come il telefono» passa da solo allo scuro quando lo fa il telefono. Il pulsante con la luna in alto resta una scorciatoia.</p>`)+card(`<details class="disclosure"><summary>Cambia avatar e colore</summary>${form('avatar',picker,'Salva avatar',{cls:'plain'})}</details>`)+
+ section('App e aspetto',install+card(`<fieldset class="theme-choice"><legend>Tema</legend>${[['auto','Come il telefono'],['day','Chiaro'],['night','Scuro']].map(([v,l])=>`<label><input type="radio" name="theme-mode" value="${v}" ${themeMode()===v?'checked':''}> ${l}</label>`).join('')}</fieldset><p class="muted">«Come il telefono» passa da solo allo scuro quando lo fa il telefono. Il pulsante con la luna in alto resta una scorciatoia.</p>`)+card(`<details class="disclosure" id="avatar-settings"${avatarOpen?' open':''}><summary id="avatar-settings-title">Aspetto del personaggio</summary>${form('avatar',picker,'Salva avatar',{cls:'plain'})}${window.CCAJoy?.avatarFrames()||''}</details>`)+
   card(`<label class="sound-setting"><input type="checkbox" id="sound-toggle" ${pref.get('sound','off')==='on'?'checked':''}> Suoni 8-bit</label><p class="muted">Suoni brevi per pulsanti, finestre e azioni completate. La scelta vale su questo browser.</p>${window.CCAJoy?.settings()||''}`))+
  section('Privacy',grid([
   card(`<h3>I miei dati</h3><p>Scarica in un file tutto quello che il sito conserva su di te: profilo, presenze, missioni, premi, notifiche e diario.</p><p><a class="btn" href="/api/me/export" download>Scarica i miei dati</a></p><p class="muted">${link('Leggi l’informativa privacy','privacy')}</p>`),

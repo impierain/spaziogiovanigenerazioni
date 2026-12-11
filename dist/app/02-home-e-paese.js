@@ -41,8 +41,8 @@ function renderChrome(active){
  const gear=document.querySelector('#settings-link');
  if(gear){gear.hidden=!showMemberControls;if(!gear.innerHTML.includes('svg'))gear.innerHTML=gearIcon();if(active==='impostazioni')gear.setAttribute('aria-current','page');else gear.removeAttribute('aria-current');}
  const wallet=document.querySelector('#wallet-link');
- wallet.hidden=!showMemberControls;
- if(showMemberControls){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
+ wallet.hidden=!showMemberControls||active==='profilo';
+ if(!wallet.hidden){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
 }
 
 /* ---- orari, stato live, albero, festa ---- */
@@ -136,7 +136,7 @@ function skillPath(counts,types){
   return `<li class="skill-unit">${pixelIcon(shapes[icon],'skill-marker')}${card(`<span class="eyebrow">UNITÀ ${index+1}</span><h3>${esc(name)}</h3><p><strong>${n} ${n===1?'esperienza verificata':'esperienze verificate'}</strong> · ${next?`Ne ${next-n===1?'manca 1':'mancano '+(next-n)} alla prossima corona`:'Tutte le corone ottenute'}</p><ol class="skill-crowns" aria-label="Corone di ${esc(name)}">${crowns}</ol>
   ${id==='socialita'?'<p class="muted">Contano anche le presenze verificate alle attività.</p>':''}
   ${linked.length?`<details class="disclosure"><summary>Missioni dell’unità</summary><ul>${linked.map(t=>`<li>${esc(t.name)}</li>`).join('')}</ul>${link('Vai alle missioni','missioni')}</details>`:''}`,'skill-card')}</li>`;
- }).join('')}</ol>`);
+ }).join('')}</ol>`,'','skill-path-title');
 }
 
 function checkLevelUp(){
@@ -181,13 +181,15 @@ async function comunita(){
  section('Scambi e ricompense',`<div class="support-links"><a href="#banca">Banca del tempo: offri o chiedi un’ora →</a><a href="#mercato">Il mercato →</a><a href="#putia">A Putìa · ${tumazzi(S.totals.cheese)} →</a></div>`)+
  section('Il mio percorso',`<div class="support-links"><a href="#trofei">Trofei · ${got}/${tr.trophies.length} →</a><a href="#presenze">Le mie statistiche →</a></div>`);
 }
+const trophyHeadingId=id=>`trophy-${encodeURIComponent(id)}`;
+const teamTrophyId=questId=>`squadra-${questId}`;
 async function trofei(){
  if(!S.me)return needLogin();
  const {trophies}=await api('/trophies');
  const groups=[...new Set(trophies.map(t=>t.group))];
  const got=trophies.filter(t=>t.earned).length;
  return title('Trofei',`${got} su ${trophies.length} conquistati. Arrivano da soli quando i dati verificati raggiungono la soglia, e li trovi qui nella webapp.`)+
- `<div class="row">${link('Le mie statistiche','presenze')}</div>`+await teamTrophies()+(S.trophies=trophies,groups.map(g=>section(g,grid(trophies.filter(t=>t.group===g).map(t=>card(`<div class="${t.earned?'':'locked'}">${trophyArt(t)}</div><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p>${t.earned?`<p>${badge('Ottenuto')} <span class="muted">${dayLong(t.awardedAt)}</span></p>`:`<p>${badge('Bloccato')}</p><progress value="${t.count}" max="${t.target}" aria-label="Progresso: ${esc(t.name)}"></progress><p class="muted">${t.count} / ${t.target}</p>`}${btn(t.earned?'Apri il trofeo':'Come si sblocca','trophy',t.id,{secondary:true})}${t.earned?btn('Condividi trofeo','share-trophy',t.id):''}`,t.earned?'green':'')),'three'))).join(''));
+ `<div class="row">${link('Le mie statistiche','presenze')}</div>`+await teamTrophies()+(S.trophies=trophies,groups.map(g=>section(g,grid(trophies.filter(t=>t.group===g).map(t=>card(`<div class="${t.earned?'':'locked'}">${trophyArt(t)}</div><h3 id="${trophyHeadingId(t.id)}" tabindex="-1">${esc(t.name)}</h3><p>${esc(t.desc)}</p>${t.earned?`<p>${badge('Ottenuto')} <span class="muted">${dayLong(t.awardedAt)}</span></p>`:`<p>${badge('Bloccato')}</p><progress value="${t.count}" max="${t.target}" aria-label="Progresso: ${esc(t.name)}"></progress><p class="muted">${t.count} / ${t.target}</p>`}${btn(t.earned?'Apri il trofeo':'Come si sblocca','trophy',t.id,{secondary:true})}${t.earned?btn('Condividi trofeo','share-trophy',t.id):''}`,t.earned?'green':'')),'three'))).join(''));
 }
 function mercato(){
  if(!S.me)return needLogin();

@@ -16,20 +16,21 @@
 }
 .member-page > .page-title .eyebrow { display: none; }
 .cozy-theme .member-page > .page-title h1,
-.cozy-theme .member-page :is(.member-opening, .member-availability) h2 {
+.cozy-theme .member-page :is(.member-opening, .member-availability, .member-weekly) h2 {
   color: var(--ds-text);
   font-family: var(--font-body);
   line-height: 1.15;
 }
-.cozy-theme .member-page :is(.card.member-opening, .card.member-availability, .member-more) {
+.cozy-theme .member-page :is(.card.member-opening, .card.member-availability, .member-more, .member-weekly) {
   border: 1px solid var(--ds-border);
   border-radius: 8px;
   background: var(--ds-surface);
   box-shadow: none;
 }
-.cozy-theme .member-page :is(.member-opening, .member-availability) {
+.cozy-theme .member-page :is(.member-opening, .member-availability, .member-weekly) {
   display: grid;
   gap: 10px;
+  margin: 0;
   padding: clamp(14px, 3vw, 22px);
 }
 .member-page :is(.member-opening, .member-availability) > :is(p,h2) { margin: 0; }
@@ -61,6 +62,11 @@
   border-block-start: 1px solid var(--ds-border);
 }
 .member-presence p { margin: 0; }
+.member-weekly-heading { display: flex; align-items: center; gap: 8px; }
+.member-weekly-heading h2, .member-weekly p { margin: 0; }
+.member-weekly .weekly-torch { inline-size: 32px; block-size: 32px; }
+.member-weekly details { border-block-start: 1px solid var(--ds-border); }
+.member-weekly details p + p { margin-block-start: 8px; }
 
 .cozy-theme .member-page .member-more { padding-inline: 14px; }
 .member-more > details { margin: 0; border-top: 1px solid var(--ds-border); }

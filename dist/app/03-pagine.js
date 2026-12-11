@@ -111,7 +111,7 @@ async function teamPanel(staff=false){
 }
 async function teamTrophies(){
  const {badges}=await api('/team-quests');
- return section('Trofei di squadra',badges.length?grid(badges.map(b=>card(`${art('star')}<h3>${esc(b.name)}</h3><p>Conquistato con la tua squadra, dopo la verifica del referente.</p><p class="muted">${dayLong(b.awarded_at)}</p>`)),'two'):card('<p>I trofei delle imprese completate compariranno qui.</p>'));
+ return section('Trofei di squadra',badges.length?grid(badges.map(b=>card(`${art('star')}<h3 id="${trophyHeadingId(teamTrophyId(b.quest_id))}" tabindex="-1">${esc(b.name)}</h3><p>Conquistato con la tua squadra, dopo la verifica del referente.</p><p class="muted">${dayLong(b.awarded_at)}</p>`)),'two'):card('<p>I trofei delle imprese completate compariranno qui.</p>'));
 }
 let loggedAppDay='';
 async function recordAppDay(){
@@ -121,14 +121,6 @@ async function recordAppDay(){
  const key=standalone+S.me.id+'-'+new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
  if(loggedAppDay===key)return;
  try{await api('/my/app-visit',{method:'POST',body:{standalone}});loggedAppDay=key;}catch{}
-}
-function getStreaks(){return api('/my/streaks').catch(()=>null);}
-function streakPanel(d){
- if(window.CCAJoy)return window.CCAJoy.weeklyPanel();
- return `<section class="card streak-compact" aria-labelledby="streak-title"><h2 id="streak-title">Giorni consecutivi</h2>${d?`<div class="streak-strip">
-  <div>${pixelIcon(navIcons.calendario)}<strong>${d.app.current}</strong><span>App<small>Record ${d.app.best}</small></span></div>
-  <div>${pixelIcon(navIcons.home)}<strong>${d.sede.current}</strong><span>In sede<small>Record ${d.sede.best}</small></span></div></div>
-  <details><summary>Come contano i giorni</summary><p>Conta una visita all’app al giorno. Per la sede contano gli ingressi da lunedì a venerdì. Se salti un giorno, XP e record restano tuoi.</p></details>`:'<p class="muted">Contatori temporaneamente non disponibili.</p>'}</section>`;
 }
 function presenceCta(pres,mission=false){
  if(!pres)return card('<p>Presenza non disponibile. Riprova.</p>'+btn('Riprova','reload'));
@@ -187,6 +179,7 @@ async function homeMember(){
  const notificationHelp=S.pushSilent?'<p>Le notifiche potrebbero essere silenziate. Puoi controllarle dalle impostazioni.</p>':'';
  return `<div class="member-page">${title('Area Soci','')}
   ${memberOpening(st,pres)}
+  ${window.CCAJoy?.weeklyPanel()||''}
   <details class="member-more disclosure" id="member-more">
    <summary>Altro</summary>
    ${memberOptions('member-personal','Il mio profilo e il mio percorso',personal)}

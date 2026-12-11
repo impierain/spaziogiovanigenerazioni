@@ -53,7 +53,7 @@ window.CCAJoy=(()=>{
  }
  function rail(){
   document.querySelector('#journey-bar')?.remove();
-  const eligible=S.me&&state&&!memberTaskRoute()&&!['tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
+  const eligible=S.me&&state&&!memberTaskRoute()&&!['comunita','tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
   document.body.classList.toggle('has-journey',!!eligible);if(!eligible)return;
   const o=state.onboarding,l=level(S.totals.xp),onboarding=o.done<o.total,pct=onboarding?o.done/o.total*100:l.top?100:l.progress/l.range*100,next=o.steps.find(s=>!s[1]);
   const el=document.createElement('a');el.id='journey-bar';el.className='journey-bar';el.href='#'+(onboarding?'profilo': 'trofei');

@@ -180,7 +180,7 @@ const routeTrail=[location.hash||'#scopri'];
 let goingBack=false;
 const memberTaskRoute=()=>/^#(?:home|disponibilita)(?:\/|$)/.test(location.hash);
 async function render(focus=false){
- const openOptions=memberTaskRoute()&&!focus?[...main.querySelectorAll('.member-page details[open][id]')].map(panel=>panel.id):[];
+ const openOptions=focus?[]:[...main.querySelectorAll('.member-page details[open][id], #learning-journal[open], #avatar-settings[open]')].map(panel=>panel.id);
  const id=++renderId;
  const [raw,detail,extra]=location.hash.slice(1).split('/');
  let page=raw&&raw!=='main'?raw:'scopri';
@@ -209,7 +209,7 @@ async function render(focus=false){
   if(discovery)html=await home();
   else if(page==='home')html=await homeMember();
   else if(page==='calendario')html=await calendario(detail,extra);
-  else if(page==='impostazioni')html=await impostazioni();
+  else if(page==='impostazioni')html=await impostazioni(detail==='avatar');
   else if(page==='notifiche')html=await notifiche();
   else if(page==='spazio')html=await spazio();
   else if(page==='comunita')html=await comunita();
@@ -232,7 +232,7 @@ async function render(focus=false){
   else if(page==='imposta-password')html=await impostaPassword(detail);
   else if(page==='missioni')html=await missioni();
   else if(page==='presenze')html=await presenze();
-  else if(page==='profilo')html=await profilo();
+  else if(page==='profilo')html=await profilo(detail==='diario');
   else if(page==='referenti')html=await referenti(detail,extra);
   else html=title('Ti pirdisti?','Questa pagina non c’è.')+card(link('Torna alla Home','home'));
  }catch(e){
@@ -254,9 +254,14 @@ async function render(focus=false){
   document.body.classList.remove('has-journey');
  }else window.CCAJoy?.afterRender();
  const presenceTarget=discovery&&detail==='presenza';
- const directTarget=page==='calendario'&&detail||page==='spazio'&&detail==='accesso'||presenceTarget;
+ const profileTarget=page==='profilo'&&detail==='diario'?'learning-journal-title':
+  page==='impostazioni'&&detail==='avatar'?'avatar-settings-title':
+  page==='presenze'&&detail==='competenze'?'skill-path-title':'';
+ const trophyTarget=page==='trofei'&&detail;
+ const directTarget=page==='calendario'&&detail||page==='spazio'&&detail==='accesso'||presenceTarget||profileTarget||trophyTarget;
  if(focus||directTarget){
-  let target=page==='profilo'&&detail==='diario'?'learning-journal':page==='banca'&&(detail==='offri'?'time-offer':detail==='scambi'?'time-exchanges':null);
+  let target=profileTarget||(page==='banca'&&(detail==='offri'?'time-offer':detail==='scambi'?'time-exchanges':null));
+  if(trophyTarget)try{target=trophyHeadingId(decodeURIComponent(detail));}catch{}
   if(page==='spazio'&&detail==='accesso')target='checkin-istruzioni';
   if(presenceTarget)target='discover-presence-action';
   if(page==='calendario'&&detail){

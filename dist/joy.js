@@ -53,7 +53,7 @@ window.CCAJoy=(()=>{
  }
  function rail(){
   document.querySelector('#journey-bar')?.remove();
-  const eligible=S.me&&state&&!memberTaskRoute()&&!['tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
+  const eligible=S.me&&state&&!memberTaskRoute()&&!['profilo','tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
   document.body.classList.toggle('has-journey',!!eligible);if(!eligible)return;
   const o=state.onboarding,l=level(S.totals.xp),onboarding=o.done<o.total,pct=onboarding?o.done/o.total*100:l.top?100:l.progress/l.range*100,next=o.steps.find(s=>!s[1]);
   const el=document.createElement('a');el.id='journey-bar';el.className='journey-bar';el.href='#'+(onboarding?'profilo': 'trofei');
@@ -63,7 +63,14 @@ window.CCAJoy=(()=>{
  }
  function weeklyPanel(){
   const w=state?.weekly;
-  return `<section class="card streak-compact joy-weekly"><h2>Fiamma della Settimana</h2>${w?`${pixelIcon(torch,w.active?'weekly-torch is-lit':'weekly-torch is-unlit')}<p><strong>${w.current} ${w.current===1?'settimana':'settimane'} insieme</strong> · record ${w.best}</p><p>${w.active?'La torcia del Castello è accesa!':'Basta un’attività o un contributo verificato questa settimana.'}</p><small>Un contributo a settimana mantiene la serie. Bonus: 5–25 XP e 1–5 Tumazzi, una sola volta a settimana. Se salti, conservi punti e record.</small>`:'<p>La fiamma tornerà visibile al prossimo aggiornamento.</p>'}</section>`;
+  return `<section class="member-weekly" aria-labelledby="member-weekly-title">
+   <div class="member-weekly-heading">${pixelIcon(torch,w?.active?'weekly-torch is-lit':'weekly-torch is-unlit')}<h2 id="member-weekly-title">Fiamma della settimana</h2></div>
+   ${w?`<p><strong>${w.active?'Accesa':'Da accendere'}</strong> · ${w.current} ${w.current===1?'settimana':'settimane'} insieme</p>
+   <details class="disclosure" id="member-weekly-rules"><summary>Come funziona la fiamma</summary>
+    <p>Un’attività o un contributo verificato mantiene la fiamma accesa. Il tuo record è di ${w.best} ${w.best===1?'settimana':'settimane'}.</p>
+    <p>Puoi ricevere da 5 a 25 XP e da 1 a 5 Tumazzi, una volta a settimana. Se salti una settimana, conservi punti e record.</p>
+   </details>`:'<p>Lo stato della fiamma non è disponibile al momento.</p>'}
+  </section>`;
  }
  function homePanel(){
   if(!state)return '';
@@ -77,11 +84,14 @@ window.CCAJoy=(()=>{
  function bundlePanel(){
   if(!state)return '';
   const b=state.bundle;
-  return section('Fagotto del Mercante',card(`<div class="joy-merchant">${pixelIcon(scaledArt('artigiana','avatar-v2',128),'joy-merchant-sprite')}<div><span class="eyebrow">UNA VOLTA A SETTIMANA</span><h3>Un piccolo tesoro sotto il banco</h3><p>3 Tumazzi · 5 XP garantiti e una sorpresa.</p></div></div>${b?`<p>Il fagotto di questa settimana contiene: <strong>${esc(names[b.payload.prize])}</strong>.</p>${b.payload.prize==='boost'?'<p class="muted">Il bonus si applica automaticamente, non si somma ad altri moltiplicatori e scade dopo 7 giorni.</p>':'<a class="btn" href="#profilo">Indossa la cornice</a>'}<p class="muted">Un nuovo fagotto sarà disponibile da lunedì.</p>`:S.totals.cheese>=3?btn('Apri il fagotto · 3 Tumazzi','joy-bundle'): `<p>Ti mancano ${tumazzi(3-S.totals.cheese)}.</p><a class="btn" href="#missioni">Scegli come dare una mano</a>`}<details class="disclosure"><summary>Cosa puoi trovare</summary><p>Quattro esiti, ognuno con probabilità del 25%: bonus XP sulla prossima attività verificata, Cornice Ulivo, Cornice Grano o Cornice Stelle dei Sicani. I 5 XP arrivano sempre. Una cornice può ricapitare: resta nella collezione. Si usano solo Tumazzi guadagnati nello spazio. I premi fisici restano nella vetrina, con la disponibilità indicata.</p></details>`,'joy-bundle'));
+  return section('Fagotto del Mercante',card(`<div class="joy-merchant">${pixelIcon(scaledArt('artigiana','avatar-v2',128),'joy-merchant-sprite')}<div><span class="eyebrow">UNA VOLTA A SETTIMANA</span><h3>Un piccolo tesoro sotto il banco</h3><p>3 Tumazzi · 5 XP garantiti e una sorpresa.</p></div></div>${b?`<p>Il fagotto di questa settimana contiene: <strong>${esc(names[b.payload.prize])}</strong>.</p>${b.payload.prize==='boost'?'<p class="muted">Il bonus si applica automaticamente, non si somma ad altri moltiplicatori e scade dopo 7 giorni.</p>':'<a class="btn" href="#impostazioni/avatar">Indossa la cornice</a>'}<p class="muted">Un nuovo fagotto sarà disponibile da lunedì.</p>`:S.totals.cheese>=3?btn('Apri il fagotto · 3 Tumazzi','joy-bundle'): `<p>Ti mancano ${tumazzi(3-S.totals.cheese)}.</p><a class="btn" href="#missioni">Scegli come dare una mano</a>`}<details class="disclosure"><summary>Cosa puoi trovare</summary><p>Quattro esiti, ognuno con probabilità del 25%: bonus XP sulla prossima attività verificata, Cornice Ulivo, Cornice Grano o Cornice Stelle dei Sicani. I 5 XP arrivano sempre. Una cornice può ricapitare: resta nella collezione. Si usano solo Tumazzi guadagnati nello spazio. I premi fisici restano nella vetrina, con la disponibilità indicata.</p></details>`,'joy-bundle'));
  }
- function decorations(){
-  if(!state)return '';
-  return section('Il baule del borgo',card(`<p>Le cornici del Fagotto restano tue e si salvano nel tuo account.</p>${state.decorations.length?`<div class="joy-decoration-picks">${btn('Senza cornice','joy-equip','',{secondary:true})}${state.decorations.map(id=>btn(esc(names[id]),'joy-equip',id,{secondary:id!==state.equipped})).join('')}</div>`:'<h3>La tua prima cornice ti aspetta</h3><a class="btn" href="#putia">Scopri il Fagotto del Mercante</a>'}<details class="disclosure"><summary>I tuoi primi passi · ${state.onboarding.done}/${state.onboarding.total}</summary><ul>${state.onboarding.steps.map(([name,done,route])=>`<li>${done?'✓ ':''}${done?esc(name):`<a href="#${route}">${esc(name)}</a>`}</li>`).join('')}</ul><p>“Profilo creato” è il primo passo reale su otto: 12,5%. Gli XP mostrano sempre il valore effettivo.</p></details>`));
+ function avatarFrames(){
+  if(!state?.decorations.length)return '';
+  const choice=(name,id)=>btn(name,'joy-equip',id,{secondary:true,extra:`aria-pressed="${id===state.equipped}"`});
+  return `<h3>Cornice del personaggio</h3><div class="joy-decoration-picks">
+   ${choice('Senza cornice','')}${state.decorations.map(id=>choice(names[id],id)).join('')}
+  </div>`;
  }
  const settings=()=>`<label><input type="checkbox" id="joy-effects" ${pref.get('effects','on')==='on'?'checked':''}> Effetti di ricompensa e numeri animati</label><label><input type="checkbox" id="joy-haptic" ${pref.get('haptic','off')==='on'?'checked':''}> Micro-vibrazioni, se supportate dal telefono</label><p class="muted">Le animazioni ridotte del dispositivo hanno sempre la precedenza. Le vibrazioni non sono disponibili su tutti i browser.</p>`;
  function rollStats(){
@@ -135,5 +145,5 @@ window.CCAJoy=(()=>{
  }
  document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('tv'))return;const target=e.target.closest('button,a[href],summary,.card:has(a[href],button),.world-place-card');if(!target||target.matches(':disabled,[aria-disabled=true]')||e.target.closest('input,textarea,select'))return;source={x:e.clientX,y:e.clientY};target.classList.add('joy-pressed');const release=()=>{target.classList.remove('joy-pressed');window.removeEventListener('pointerup',release);window.removeEventListener('pointercancel',release);};window.addEventListener('pointerup',release,{once:true});window.addEventListener('pointercancel',release,{once:true});});
  document.addEventListener('change',e=>{if(!['joy-effects','joy-haptic'].includes(e.target.id))return;pref.set(e.target.id==='joy-effects'?'effects':'haptic',e.target.checked?'on':'off');document.documentElement.dataset.joyEffects=motion()?'on':'off';if(e.target.id==='joy-haptic'&&e.target.checked)haptic();});
- return {sync,afterRender,homePanel,weeklyPanel,bundlePanel,decorations,settings,stamp,particles,haptic,openBundle,getState:()=>state};
+ return {sync,afterRender,homePanel,weeklyPanel,bundlePanel,avatarFrames,settings,stamp,particles,haptic,openBundle,getState:()=>state};
 })();

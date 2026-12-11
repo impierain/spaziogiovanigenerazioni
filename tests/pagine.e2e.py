@@ -264,6 +264,68 @@ def check_calendar(page):
     expect(page.get_by_role('button', name='Prenota un posto')).to_be_visible()
 
 
+def check_profile(page):
+    page.set_viewport_size({'width': 320, 'height': 844})
+    page.goto(f'{BASE}/#profilo')
+    profile = page.locator('.profile-page')
+    character = profile.get_by_role('region', name='Il mio personaggio')
+    trophy = character.get_by_role('link', name='Ultimo trofeo ottenuto Di casa')
+    expect(trophy).to_be_visible()
+    assert profile.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+    expect(page.get_by_text('Fiamma della settimana', exact=True)).to_have_count(0)
+    expect(page.get_by_role('heading', name=re.compile('Le mie missioni|Il baule del borgo', re.I))).to_have_count(0)
+    journal = profile.locator('#learning-journal')
+    skills = profile.locator('details').filter(has_text='Percorso delle competenze')
+    interests = profile.locator('details').filter(has_text='I miei interessi')
+    for panel in [journal, skills, interests]:
+        expect(panel.locator('summary')).to_be_visible()
+        assert not panel.evaluate('el => el.open')
+        assert panel.locator('summary').bounding_box()['height'] >= 44
+
+    trophy.press('Enter')
+    expect(page.get_by_role('heading', name='Di casa', exact=True)).to_be_focused()
+    page.goto(f'{BASE}/#profilo')
+    skills.locator('summary').press('Enter')
+    expect(skills.get_by_role('listitem')).to_have_count(5)
+    skills.get_by_role('link', name='Vedi il percorso completo').press('Enter')
+    expect(page.get_by_role('heading', name='Percorso delle competenze', exact=True)).to_be_focused()
+    expect(page.get_by_text('Fiamma della settimana', exact=True)).to_have_count(0)
+
+    page.goto(f'{BASE}/#profilo')
+    interests.locator('summary').press('Enter')
+    interests.get_by_role('checkbox', name='Studio e conoscenza').check()
+    interests.get_by_role('button', name='Salva interessi').click()
+    expect(page.locator('#banner')).to_contain_text('Interessi salvati.')
+    expect(interests.get_by_role('checkbox', name='Studio e conoscenza')).to_be_checked()
+    character.get_by_role('link', name='Modifica personaggio').click()
+    expect(page.locator('#avatar-settings-title')).to_be_focused()
+    expect(page.get_by_role('button', name='Cornice Ulivo')).to_be_visible()
+    page.get_by_role('button', name='Cornice Ulivo').click()
+    expect(page.get_by_role('button', name='Cornice Ulivo')).to_have_attribute('aria-pressed', 'true')
+
+    page.locator('#nav').get_by_role('link', name='Area Soci', exact=True).click()
+    expect(page.get_by_role('region', name='Fiamma della settimana')).to_be_visible()
+    page.locator('#member-more > summary').press('Enter')
+    page.locator('#member-personal > summary').press('Enter')
+    page.get_by_role('link', name='Diario Youthpass').click()
+    expect(journal.locator('summary')).to_be_focused()
+    goal = journal.get_by_label('Che cosa voglio imparare?')
+    goal.fill('Ascoltare meglio il gruppo.')
+    journal.get_by_role('button', name='Salva la mia riflessione').click()
+    expect(page.locator('#banner')).to_contain_text('Riflessione salvata')
+    page.reload()
+    expect(goal).to_have_value('Ascoltare meglio il gruppo.')
+    page.goto(f'{BASE}/#profilo')
+    expect(goal).to_be_hidden()
+
+    page.route('**/api/team-quests', lambda route: route.fulfill(json={'badges': [
+        {'quest_id': 'gruppo', 'name': 'Il gruppo in azione', 'awarded_at': int(time.time())}
+    ]}))
+    page.reload()
+    character.get_by_role('link', name='Ultimo trofeo ottenuto Il gruppo in azione').click()
+    expect(page.get_by_role('heading', name='Il gruppo in azione', exact=True)).to_be_focused()
+
+
 def check_missions(page, organizer):
     page.set_viewport_size({'width': 320, 'height': 844})
     page.goto(f'{BASE}/#missioni')
@@ -334,6 +396,10 @@ sql += """INSERT INTO chore_types (id,name,description,path,xp,cheese,active) VA
   ('e2e-tavolo','Montare il tavolo','Prepara il tavolo per il laboratorio.','solidarieta',24,2,1),
   ('e2e-legacy','Riordinare la mensola','Rimetti a posto i materiali.','solidarieta',20,1,1);
   INSERT INTO chore_logs (chore_type_id,member_id,note) VALUES ('e2e-legacy','missioni','Richiesta precedente');"""
+sql += """INSERT INTO trophies_awarded (member_id,trophy_id,awarded_at) VALUES
+  ('socio','cca',unixepoch()-86400),('socio','casa',unixepoch()-3600);
+  INSERT INTO joy_rewards (member_id,kind,ref,payload,seen_at)
+  VALUES ('socio','bundle','profile-e2e','{"prize":"ulivo"}',unixepoch());"""
 r = wrangler('d1', 'execute', 'DB', '--local', '--persist-to', STATE, '--command', sql)
 assert r.returncode == 0, r.stdout + r.stderr
 
@@ -482,8 +548,8 @@ try:
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
         ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
         check_calendar(ctx.new_page())
+        check_profile(ctx.new_page())
         check_presence(ctx.new_page(), 'scopri/presenza', 'discover-presence-action')
-        check_presence(ctx.new_page(), 'home', 'member-presence-action')
         page = ctx.new_page()
         page.goto(f'{BASE}/#disponibilita')
         mine = page.locator('#availability-mine-summary')
@@ -495,6 +561,11 @@ try:
         removed.get_by_role('button', name='Va bene').click()
         expect(mine).to_have_text('Le mie disponibilità (0)')
         expect(mine).to_be_focused()
+        ctx.close()
+        # Account separato: due registrazioni uguali nello stesso secondo vengono scartate.
+        ctx = browser.new_context(service_workers='block')
+        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['referente'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        check_presence(ctx.new_page(), 'home', 'member-presence-action')
         ctx.close()
         browser.close()
 finally:

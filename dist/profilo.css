@@ -48,7 +48,7 @@ details.profile-panel > :last-child:not(summary) { margin-block-end: 14px; }
 }
 .profile-trophy:hover strong, .profile-trophy:focus-visible strong { text-decoration: underline; }
 .profile-trophy > span { min-inline-size: 0; }
-.profile-trophy :is(svg,img) { display: block; max-inline-size: 100%; block-size: auto; }
+.cozy-theme .profile-trophy :is(svg,img) { display: block; inline-size: 100%; block-size: auto; }
 .profile-trophy-caption { display: block; font-size: 1rem; }
 .profile-page a:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 3px; }
 .profile-skills { margin: 0; padding: 0; list-style: none; }

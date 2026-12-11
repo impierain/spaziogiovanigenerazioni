@@ -54,19 +54,54 @@ async function correggiUscita(){
  const {pending}=await api('/sede/uscita-automatica');S.autoOut=pending;
  return title('Uscita registrata in automatico','')+card(pending?autoOutForm(pending):'<p>Non c’è nessuna uscita da controllare. Grazie!</p>'+link('Vai alla home','#home'));
 }
-// Pagina aperta dalla notifica «Sei ancora in sede?" (e su iPhone, dove i pulsanti della notifica non ci sono).
+const availabilityDate=at=>fmt(at,{weekday:'long',day:'numeric',month:'long'});
+const availabilityHours=(start,end)=>`${hm(start)}–${hm(end)}`;
 async function disponibilitaPage(){
  if(!S.me)return needLogin();
- const {slots}=await api('/disponibilita');
- const tomorrow=new Date(Date.now()+86400000);const ymd=`${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`;
- const byDay={};for(const x of slots){const k=fmt(x.startsAt,{weekday:'long',day:'numeric',month:'long'});(byDay[k]??=[]).push(x);}
- const list=Object.keys(byDay).length?Object.entries(byDay).map(([day,items])=>card(`<h3>${esc(day)}</h3>`+items.map(x=>`<p><strong>${fmt(x.startsAt,{hour:'2-digit',minute:'2-digit'})}–${fmt(x.endsAt,{hour:'2-digit',minute:'2-digit'})}</strong> · ${esc(x.name)}${x.mine?` ${btn('Togli','disp-remove',x.id,{secondary:true})}`:''}</p>`).join(''))).join(''):'<p class="muted">Nessuna disponibilità nei prossimi giorni: la sede risulta chiusa.</p>';
- return title('Chi apre la sede','Segna quando puoi aprire: gli orari compaiono nell’app e nella vetrina pubblica, e ricevi un promemoria un’ora prima.')+
-  section('Segna la tua disponibilità',form('disp-add',field('date','Giorno','date',`required min="${ymd.slice(0,8)}01" value="${ymd}"`)+field('from','Dalle','time','required value="16:00"')+field('to','Alle','time','required value="20:00"'),'Aggiungi'))+
-  section('Prossime aperture',`<div class="grid">${list}</div>`)+
-  (S.me.role==='organizer'?card(`<p>${btn('Sincronizza ora con Google Calendar','disp-sync')}</p>`):'')+
-  card('<p class="muted">Puoi segnare le disponibilità anche direttamente nel Google Calendar condiviso, scrivendo «disponibile» nel titolo o usando il colore verde: l’app le legge da sola entro 15 minuti.</p>');
+ const result=await api('/disponibilita').catch(error=>{if(error.status===401)throw error;return null;});
+ const slots=result?.slots??[];
+ const mine=slots.filter(slot=>slot.mine);
+ const byDay=new Map();
+ for(const slot of slots){
+  const day=availabilityDate(slot.startsAt);
+  if(!byDay.has(day))byDay.set(day,[]);
+  byDay.get(day).push(slot);
+ }
+ const next=slots.find(slot=>slot.endsAt>Date.now()/1000);
+ const upcoming=byDay.size?`<ul class="availability-days" role="list">${[...byDay].map(([day,items])=>`<li><strong>${esc(day)}</strong><ul>${items.map(x=>`<li>${availabilityHours(x.startsAt,x.endsAt)} · ${esc(x.name)}</li>`).join('')}</ul></li>`).join('')}</ul>`:
+  '<p>Nessuna disponibilità in programma.</p>';
+ const personal=mine.length?`<ul class="availability-days" role="list">${mine.map(x=>{
+  const label=`${availabilityDate(x.startsAt)} · ${availabilityHours(x.startsAt,x.endsAt)}`;
+  return `<li><span>${label}</span> ${btn('Rimuovi','disp-remove',x.id,{secondary:true,extra:`aria-label="Rimuovi disponibilità di ${esc(label)}"`})}</li>`;
+ }).join('')}</ul>`:'<p>Non hai disponibilità in programma.</p>';
+ const today=romeDate.format(new Date());
+ const tomorrow=new Date(Date.parse(today)+86400000).toISOString().slice(0,10);
+ const earliest=romeDate.format(Date.now()-6*3600000);
+ const fields=`<div id="availability-error" class="availability-error" tabindex="-1" hidden></div>
+  ${field('date','Giorno','date',`id="availability-date" required min="${earliest}" value="${tomorrow}"`)}
+  <div class="availability-times">
+   ${field('from','Dalle','time','id="availability-from" required value="16:00"')}
+   ${field('to','Alle','time','id="availability-to" required value="20:00"')}
+  </div><p id="availability-time-error" class="availability-error" hidden></p>`;
+ return `<div class="member-page">${title('Disponibilità per aprire la sede','Gli orari che segni compaiono anche in Scopri. Ti avvisiamo un’ora prima.')}
+  ${result?`<section class="card member-availability" aria-label="Disponibilità in programma">
+   <p>${next?`<strong>${next.startsAt<=Date.now()/1000?'Disponibilità in corso':'Prossima disponibilità'}</strong> · ${availabilityDate(next.startsAt)} · ${availabilityHours(next.startsAt,next.endsAt)}`:'Nessuna disponibilità in programma.'}</p>
+   <details class="disclosure" id="availability-mine"><summary id="availability-mine-summary">Le mie disponibilità (${mine.length})</summary>${personal}</details>
+   <details class="disclosure member-more" id="availability-more"><summary>Altro</summary>
+    <h2>Chi apre nei prossimi giorni</h2>${upcoming}
+    <details class="disclosure" id="availability-sync"><summary>Collegamento a Google Calendar</summary>
+     <p>Nel calendario condiviso scrivi «disponibile» nel titolo o usa il colore verde. L’app aggiorna gli orari entro 15 minuti.</p>
+     ${isOrganizer()?btn('Aggiorna da Google Calendar','disp-sync','',{secondary:true}):''}
+    </details>
+   </details>
+  </section>`:'<p>Non riusciamo a mostrare le disponibilità già segnate. <a class="member-text-link" href="#home">Controlla gli orari della sede</a>.</p>'}
+  <section class="card member-availability" aria-labelledby="availability-heading">
+   <h2 id="availability-heading" tabindex="-1">Segna quando puoi aprire</h2>
+   ${form('disp-add',fields,'Salva disponibilità',{cls:'availability-form'})}
+  </section>
+ </div>`;
 }
+// Pagina aperta dal promemoria «Sei ancora in sede?».
 async function ancoraInSede(){
  if(!S.me)return needLogin();
  const d=await api('/sede/stato');
@@ -143,7 +178,9 @@ const redirects={benvenuto:'accedi',formaggi:'putia',tumazzi:'putia',vasceddi:'m
 let renderId=0;
 const routeTrail=[location.hash||'#scopri'];
 let goingBack=false;
+const memberTaskRoute=()=>/^#(?:home|disponibilita)(?:\/|$)/.test(location.hash);
 async function render(focus=false){
+ const openOptions=memberTaskRoute()&&!focus?[...main.querySelectorAll('.member-page details[open][id]')].map(panel=>panel.id):[];
  const id=++renderId;
  const [raw,detail,extra]=location.hash.slice(1).split('/');
  let page=raw&&raw!=='main'?raw:'scopri';
@@ -161,7 +198,6 @@ async function render(focus=false){
  renderChrome(active);
  await recordAppDay();
  if(id!==renderId)return;
- if(page==='home'&&S.me&&!popupUsed)appPromptKindCache=await appPromptKind().catch(()=>'');
  if(!['scopri','tv','cartello'].includes(page)){
   await window.CCAJoy?.sync();
   if(id!==renderId)return;
@@ -207,9 +243,11 @@ async function render(focus=false){
  if(id!==renderId)return;
  main.innerHTML=(!['scopri','home','calendario','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
  updateDateIndicators();
- if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me&&!discovery?feedbackLink+' · ':''}${privacyLink}</footer>`);
+ if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me&&!discovery&&!memberTaskRoute()?feedbackLink+' · ':''}${privacyLink}</footer>`);
  main.removeAttribute('aria-busy');
- if(!['scopri','tv','cartello','ingresso','imposta-password'].includes(page))autoOutPrompt(page).catch(()=>{}).then(()=>appPrompt(page)).catch(()=>{}).then(feedbackPrompt);
+ for(const option of openOptions){const panel=document.getElementById(option);if(panel)panel.open=true;}
+ if(page==='home'||page==='disponibilita')document.querySelector('#feedback-box')?.remove();
+ if(!['scopri','home','disponibilita','tv','cartello','ingresso','imposta-password'].includes(page))autoOutPrompt(page).catch(()=>{}).then(feedbackPrompt);
  if(page==='tv')fitTv();
  if(discovery){
   document.querySelector('#journey-bar')?.remove();
@@ -260,4 +298,4 @@ async function run(task,okMessage,{rerender=true}={}){
  if(rerender){const y=window.scrollY;await render();window.scrollTo(0,y);}
  return true;
 }
-async function refreshTotals(){try{const d=await api('/auth/me');if(d.member){S.me=d.member;S.totals=d.totals;S.unread=d.unread??0;}}catch{}}
+async function refreshTotals(){try{const d=await api('/auth/me');if(d.member){S.me=d.member;S.totals=d.totals;S.unread=d.unread??0;S.autoOut=d.autoOut||null;S.pushSilent=!!d.pushSilent;}}catch{}}

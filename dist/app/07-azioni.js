@@ -133,7 +133,11 @@ const actions={
  async 'autoout-fix'(_f,v,id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ora',time:v('time')}}),'Ora di uscita corretta. Grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
  async 'autoout-ok'(id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ok'}}),'Va bene, grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
  async 'disp-sync'(){let msg='';if(await run(async()=>{const r=await api('/disponibilita/sincronizza',{method:'POST',body:{}});msg=r.ok?`Collegamento funzionante (${r.mode}): ${r.added} nuove, ${r.changed} modificate, ${r.removed} tolte.`:r.message;},null,{rerender:true}))say(msg);},
- async 'disp-remove'(id){await run(()=>api(`/disponibilita/${encodeURIComponent(id)}`,{method:'DELETE'}),'Disponibilità tolta.',{rerender:true});},
+ async 'disp-remove'(id){
+  const route=location.hash;
+  const ok=await run(()=>api(`/disponibilita/${encodeURIComponent(id)}`,{method:'DELETE'}),null);
+  if(ok&&route===location.hash)taskFeedback('Disponibilità rimossa','Gli orari della sede sono stati aggiornati.',{focusTarget:'availability-mine-summary'});
+ },
  async 'sede-ancora'(id){await run(()=>api('/sede/risposta',{method:'POST',body:{id:Number(id),answer:'ancora'}}),'Va bene, ti lasciamo in sede. Ti richiediamo tra qualche ora.',{rerender:true});},
  async 'sede-uscito'(id){await run(()=>api('/sede/risposta',{method:'POST',body:{id:Number(id),answer:'uscito'}}),'Uscita registrata. A presto!',{rerender:true});},
  async 'aula-no'(){await run(()=>api('/aula/preferenza',{method:'PUT',body:{enabled:false}}),'Va bene: l’avviso è disattivato.',{rerender:true});},
@@ -182,25 +186,26 @@ const actions={
  trophy(id){const t=(S.trophies||[]).find(x=>x.id===id);if(t)openTrophy(t);},
  theme(){setThemeMode(night?'day':'night');render();},
  tvzoom(id){const z=tvZoom(tvZoom(pref.get('tvzoom',1))+(id==='up'?.05:-.05));pref.set('tvzoom',z.toFixed(2));const el=document.querySelector('.tv-screen');if(el)el.style.setProperty('--tvz',z);},
- async checkin(){
-  const ok=await run(()=>api('/checkin',{method:'POST',body:{direction:'IN'}}),'Check-in registrato.');
-  if(!ok)return;
+ async checkin(_id,control){
+  const route=location.hash,fromMember=control?.id==='member-presence-action';
+  const ok=await run(()=>api('/checkin',{method:'POST',body:{direction:'IN'}}),fromMember?null:'Check-in registrato.');
+  if(!ok||route!==location.hash)return;
   if(main.querySelector('.mission-task-page')){
    const running=main.querySelector('[aria-labelledby="mission-running"] .mission-task');
    const popup=taskFeedback('✓ Sei in sede!',running?'Quando hai finito, invia la missione al referente.':'Puoi scegliere una missione dal catalogo.');
    popup.dataset.focusTarget=running?'mission-running':'mission-catalog';
   }else{
    const event=main.querySelector('.calendar-detail h1');
-   taskFeedback('✓ Sei in sede!',event?'Ingresso registrato. Per la presenza all’appuntamento, rivolgiti a chi lo organizza.':'Ingresso registrato. Se ti va, puoi scegliere una missione da fare in sede.',event?{focusTarget:event.id}:{action:link('Scegli una missione','missioni'),focusTarget:main.querySelector('#discover-presence-action')?.id});
+   taskFeedback('✓ Sei in sede!',event?'Ingresso registrato. Per la presenza all’appuntamento, rivolgiti a chi lo organizza.':'Ingresso registrato. Se ti va, puoi scegliere una missione da fare in sede.',event?{focusTarget:event.id}:{action:link('Scegli una missione','missioni'),focusTarget:control?.id});
   }
-  window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);
+  if(!fromMember)window.CCAJoy?.stamp('INGRESSO REGISTRATO',false);
  },
  print:()=>window.print(),
  async copy(id){try{await navigator.clipboard.writeText(id);say('Link copiato.');}catch{window.prompt('Copia il link:',id);}},
  async checkout(_id,el){
-  const fromDiscovery=el?.id==='discover-presence-action',route=location.hash;
-  const ok=await run(()=>api('/checkout',{method:'POST',body:{}}),fromDiscovery?null:'Uscita registrata. A presto!');
-  if(ok&&fromDiscovery&&route===location.hash)taskFeedback('✓ Uscita registrata','A presto in sede!',{focusTarget:'discover-presence-action'});
+  const hasConfirmation=['discover-presence-action','member-presence-action'].includes(el?.id),route=location.hash;
+  const ok=await run(()=>api('/checkout',{method:'POST',body:{}}),hasConfirmation?null:'Uscita registrata. A presto!');
+  if(ok&&hasConfirmation&&route===location.hash)taskFeedback('✓ Uscita registrata','A presto in sede!',{focusTarget:el.id});
  },
  async 'install-app'(){if(!installEvent){say('Usa il menu del browser: «Installa app» o «Aggiungi a schermata Home».');return;}try{installEvent.prompt();await installEvent.userChoice;}catch{}render();},
  async rotate(){if(!await confirmAction('Il vecchio QR smetterà di funzionare e dovrai ristampare il cartello. Continuare?'))return;await run(()=>api('/checkin-code/rotate',{method:'POST',body:{}}),'Codice cambiato: ristampa il cartello.');},
@@ -270,6 +275,7 @@ function confirmAction(message){
  });
 }
 const destructiveActions={
+ 'disp-remove':'Vuoi rimuovere questa fascia dagli orari della sede?',
  'assignment-abandon':'Abbandonare questa missione? Potrai riprenderla in seguito, senza penalità.',
  'team-leave':'Ritirare la tua iscrizione? La squadra potrebbe tornare in formazione.',
  'team-cancel':'Annullare questa impresa per tutta la squadra?',
@@ -308,7 +314,30 @@ main.addEventListener('click',async event=>{
 });
 
 const submits={
- async 'disp-add'(f,v){const a=romeEpoch(v('date'),v('from')),b=romeEpoch(v('date'),v('to'));if(!(b>a)){say('L’ora di fine deve essere dopo quella di inizio.');return;}await run(()=>api('/disponibilita',{method:'POST',body:{startsAt:a,endsAt:b}}),'Disponibilità segnata. Grazie!',{rerender:true});},
+ async 'disp-add'(f,v){
+  const start=romeEpoch(v('date'),v('from')),end=romeEpoch(v('date'),v('to'));
+  const message=end<=start?'Scegli un’ora di fine dopo quella di inizio.':
+   end-start<1800?'Scegli un’ora di fine almeno 30 minuti dopo l’inizio.':
+   end-start>14*3600?'Scegli una fascia di massimo 14 ore.':'';
+  const summary=f.querySelector('#availability-error'),detail=f.querySelector('#availability-time-error');
+  summary.hidden=detail.hidden=!message;
+  if(message){
+   summary.innerHTML=`<strong>Controlla l’orario</strong><br><a href="#availability-to">${esc(message)}</a>`;
+   summary.querySelector('a').onclick=event=>{event.preventDefault();f.elements.to.focus();};
+   detail.textContent=message;
+   f.elements.to.setAttribute('aria-invalid','true');
+   f.elements.to.setAttribute('aria-describedby',detail.id);
+   summary.focus();
+   return;
+  }
+  f.elements.to.removeAttribute('aria-invalid');
+  f.elements.to.removeAttribute('aria-describedby');
+  const route=location.hash;
+  const ok=await run(()=>api('/disponibilita',{method:'POST',body:{startsAt:start,endsAt:end}}),null);
+  if(ok&&route===location.hash)taskFeedback('Disponibilità salvata',
+   `Grazie! Hai segnato ${availabilityDate(start)}, dalle ${hm(start)} alle ${hm(end)}. La fascia compare negli orari della sede.`,
+   {action:link('Torna all’Area Soci','home'),focusTarget:'availability-heading'});
+ },
  async 'joy-idea'(f,v){await run(()=>api('/proposals',{method:'POST',body:{title:v('title'),description:''}}),'La tua idea è in piazza: ora il gruppo può votarla.');},
  async 'joy-goal'(f,v){await run(async()=>{const {entry}=await api('/my/learning-journal');await api('/my/learning-journal',{method:'PUT',body:{...entry,goal:v('goal')}});},'Obiettivo salvato nel Diario Youthpass.');},
  async 'team-create'(f,v){await run(()=>api('/team-quests',{method:'POST',body:{title:v('title'),description:v('description'),needed:Number(v('needed')),xp:Number(v('xp')),badge:v('badge')}}),'Impresa pubblicata.');},

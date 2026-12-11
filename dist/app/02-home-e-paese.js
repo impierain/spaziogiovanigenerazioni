@@ -10,7 +10,7 @@ const navBySession={
  member:['scopri','calendario','home','missioni','comunita']
 };
 const communityNavPages=new Set(['banca','assemblea','proposte','mercato','putia']);
-const memberNavPages=new Set(['profilo','presenze','trofei','referenti','impostazioni','notifiche','disponibilita']);
+const memberNavPages=new Set(['profilo','presenze','trofei','referenti','impostazioni','notifiche','disponibilita','correggi-uscita']);
 if(typeof ResizeObserver==='function'){
  new ResizeObserver(([entry])=>{
   document.documentElement.style.setProperty('--bottom-nav-height',`${entry.target.offsetHeight}px`);
@@ -34,7 +34,7 @@ function renderChrome(active){
   else if(id==='home'&&memberNavPages.has(active))item.setAttribute('aria-current','location');
   else item.removeAttribute('aria-current');
  }
- const showMemberControls=!!S.me&&active!=='scopri';
+ const showMemberControls=!!S.me&&!['scopri','home','disponibilita'].includes(active);
  const bell=document.querySelector('#notifications');
  bell.hidden=!showMemberControls;
  if(showMemberControls){bell.setAttribute('aria-label',S.unread?`Notifiche, ${S.unread} da leggere`:'Notifiche');bell.innerHTML=bellIcon()+(S.unread?`<span class="unread" aria-hidden="true">${S.unread}</span>`:'');}
@@ -71,13 +71,20 @@ function nextHours(plan){
   return `<li class="${day.slots.length?'day-open':'day-closed'}"><strong>${index===0?'Domani · ':''}<time datetime="${esc(day.date)}">${esc(date)}</time></strong><span>${esc(slotsText(day))}</span></li>`;
  }).join('')}</ul>`;
 }
-function memberOpening(st){
+function memberOpening(st,pres){
+ const current=pres?.inside?`<strong>Sei in sede</strong> dalle ${fmt(pres.since,{hour:'2-digit',minute:'2-digit'})}.`:
+  pres?'Registra l’ingresso quando arrivi in sede.':'Non riusciamo a verificare la tua presenza.';
+ const actionId='id="member-presence-action"';
+ const action=pres?btn(pres.inside?'Registra uscita':'Registra ingresso',pres.inside?'checkout':'checkin','',{extra:actionId}):
+  btn('Riprova','reload','',{extra:actionId});
  return `<section class="card member-opening" aria-labelledby="member-opening-title">
   <h2 id="member-opening-title">Orari della sede</h2>
   <div id="live" role="status">${liveLine(st)||'Stato della sede non disponibile'}</div>
   <p>Oggi <strong data-opening-today>${esc(todayHours(st?.plan))}</strong></p>
-  ${link('Segna la tua disponibilità','disponibilita')}
-  <details class="disclosure"><summary>Orari dei prossimi giorni</summary><div data-opening-plan>${nextHours(st?.plan)}</div></details>
+  <details class="disclosure" id="member-schedule"><summary>Orari dei prossimi giorni</summary><div data-opening-plan>${nextHours(st?.plan)}</div></details>
+  <a class="member-text-link" href="#disponibilita">Segna la tua disponibilità</a>
+  ${S.autoOut?'<a class="member-text-link" href="#correggi-uscita">Controlla l’uscita registrata in automatico</a>':''}
+  <div class="member-presence"><p>${current}</p>${action}</div>
  </section>`;
 }
 function updateDateIndicators(){

@@ -53,7 +53,7 @@ window.CCAJoy=(()=>{
  }
  function rail(){
   document.querySelector('#journey-bar')?.remove();
-  const eligible=S.me&&state&&!['tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
+  const eligible=S.me&&state&&!memberTaskRoute()&&!['tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
   document.body.classList.toggle('has-journey',!!eligible);if(!eligible)return;
   const o=state.onboarding,l=level(S.totals.xp),onboarding=o.done<o.total,pct=onboarding?o.done/o.total*100:l.top?100:l.progress/l.range*100,next=o.steps.find(s=>!s[1]);
   const el=document.createElement('a');el.id='journey-bar';el.className='journey-bar';el.href='#'+(onboarding?'profilo': 'trofei');
@@ -69,11 +69,10 @@ window.CCAJoy=(()=>{
   if(!state)return '';
   const cards=[];
   if(state.micro.proposal)cards.push(card(`<span class="eyebrow">DAI VOCE A UN’IDEA</span><h3>${esc(state.micro.proposal.title)}</h3><p>Un voto per indicare che ti interessa. 2 XP sul primo voto della settimana.</p>${btn('Mi interessa','vote',state.micro.proposal.id,{extra:'data-on="1"'})}`));
-  if(state.micro.activity)cards.push(card(`<span class="eyebrow">SCEGLI UN APPUNTAMENTO</span><h3>${esc(state.micro.activity.name)}</h3><p>Chiedi un posto. Un referente confermerà la prenotazione. 2 XP sulla prima richiesta della settimana.</p>${btn('Chiedi un posto','reserve',state.micro.activity.id)}`));
   if(!(S.me.interests||[]).length)cards.push(card(`<span class="eyebrow">UN PASSO DA 10 SECONDI</span><h3>Cosa ti piacerebbe fare?</h3><p>Scegli un interesse per ricevere consigli più adatti. Puoi cambiarlo nel Profilo.</p><div class="joy-interest-picks">${PATHS.slice(0,3).map(([id,name])=>btn(esc(name),'joy-interest',id)).join('')}</div>`));
   if(cards.length<3)cards.push(card(`<span class="eyebrow">UN’IDEA IN UNA RIGA</span><h3>Cosa vorresti fare qui?</h3>${form('joy-idea',field('title','La tua idea','text','required maxlength="100" placeholder="Un cineforum sui film d’animazione"'),'Proponi al gruppo',{cls:'plain'})}`));
   if(cards.length<3)cards.push(card(`<span class="eyebrow">IL TUO PROSSIMO PASSO</span><h3>Lascia un piccolo obiettivo</h3><p>Una cosa che ti piacerebbe imparare o condividere.</p>${form('joy-goal',field('goal','Vorrei…','text','required maxlength="150" placeholder="Imparare a montare il nostro reel"'),'Salva nel diario',{cls:'plain'})}`));
-  return section('Hai 30 secondi?',`<p class="section-intro">Piccoli passi utili alla comunità. Le ricompense dei voti, degli interessi e delle prenotazioni sono limitate a una per tipo a settimana.</p>${grid(cards.slice(0,3),cards.length===2?'two':'three')}`)+(state.greeting?section('Saluto in Piazza',card(`<h3>Un saluto e un piccolo benvenuto</h3><p>Il borgo ti lascia 1 Tumazzu, una volta al giorno. Saltare un giorno non toglie nulla.</p>${btn('Saluta e ricevi 1 Tumazzu','joy-greeting')}`)): '');
+  return section('Hai 30 secondi?',`<p class="section-intro">Piccoli passi utili alla comunità. Le ricompense dei voti e degli interessi sono limitate a una per tipo a settimana.</p>${grid(cards.slice(0,3),cards.length===2?'two':'three')}`)+(state.greeting?section('Saluto in Piazza',card(`<h3>Un saluto e un piccolo benvenuto</h3><p>Il borgo ti lascia 1 Tumazzu, una volta al giorno. Saltare un giorno non toglie nulla.</p>${btn('Saluta e ricevi 1 Tumazzu','joy-greeting')}`)): '');
  }
  function bundlePanel(){
   if(!state)return '';
@@ -85,16 +84,6 @@ window.CCAJoy=(()=>{
   return section('Il baule del borgo',card(`<p>Le cornici del Fagotto restano tue e si salvano nel tuo account.</p>${state.decorations.length?`<div class="joy-decoration-picks">${btn('Senza cornice','joy-equip','',{secondary:true})}${state.decorations.map(id=>btn(esc(names[id]),'joy-equip',id,{secondary:id!==state.equipped})).join('')}</div>`:'<h3>La tua prima cornice ti aspetta</h3><a class="btn" href="#putia">Scopri il Fagotto del Mercante</a>'}<details class="disclosure"><summary>I tuoi primi passi · ${state.onboarding.done}/${state.onboarding.total}</summary><ul>${state.onboarding.steps.map(([name,done,route])=>`<li>${done?'✓ ':''}${done?esc(name):`<a href="#${route}">${esc(name)}</a>`}</li>`).join('')}</ul><p>“Profilo creato” è il primo passo reale su otto: 12,5%. Gli XP mostrano sempre il valore effettivo.</p></details>`));
  }
  const settings=()=>`<label><input type="checkbox" id="joy-effects" ${pref.get('effects','on')==='on'?'checked':''}> Effetti di ricompensa e numeri animati</label><label><input type="checkbox" id="joy-haptic" ${pref.get('haptic','off')==='on'?'checked':''}> Micro-vibrazioni, se supportate dal telefono</label><p class="muted">Le animazioni ridotte del dispositivo hanno sempre la precedenza. Le vibrazioni non sono disponibili su tutti i browser.</p>`;
- function showGreeting(){
-  if(!state?.greeting||location.hash!=='#home'||document.querySelector('dialog[open],.celebration:not([hidden])'))return;
-  const key='greeting-dismiss-'+account;if(pref.get(key,'')===state.today)return;
-  if(window.ccaClaimPopup&&!window.ccaClaimPopup('greeting'))return;
-  pref.set(key,state.today);
-  const d=document.createElement('dialog');d.className='joy-greeting';d.setAttribute('aria-labelledby','joy-greeting-title');
-  d.innerHTML=`<h2 id="joy-greeting-title">Saluto in Piazza</h2>${cowMascot('felice','Oggi c’è movimento in Piazza: tieni un Tumazzu per cominciare!')}<p>1 Tumazzu al giorno, con un saluto. Nessuna penalità se passi domani o la prossima settimana.</p><div class="joy-dialog-actions"><button data-greet>Saluta e ricevi 1 Tumazzu</button><button class="secondary" data-later>Magari dopo</button></div>`;
-  d.querySelector('[data-later]').onclick=()=>d.close();d.querySelector('[data-greet]').onclick=async e=>{e.target.disabled=true;await actions['joy-greeting']();d.close();};
-  d.addEventListener('close',()=>{d.remove();main.focus({preventScroll:true});},{once:true});document.body.append(d);d.showModal();
- }
  function rollStats(){
   main.querySelectorAll('.metric,.stat-figure>strong').forEach((el,i)=>{
    if(el.closest('.profile-stat .row,.profile-overview .row'))return;
@@ -106,7 +95,7 @@ window.CCAJoy=(()=>{
   });
  }
  function emptyStates(){
-  if(document.body.classList.contains('tv'))return;
+  if(memberTaskRoute()||document.body.classList.contains('tv'))return;
   const page=location.hash.slice(1).split('/')[0]||'home';
   const routes={putia:['Scegli una missione','missioni'],trofei:['Inizia da una missione','missioni'],banca:['Offri una tua competenza','banca/offri'],calendario:[S.me?'Proponi un’attività':'Scopri lo spazio',S.me?'proposte':'spazio'],proposte:['Scrivi la tua prima idea','home'],profilo:['Scegli il prossimo passo','missioni']};
   for(const p of main.querySelectorAll('p')){
@@ -136,7 +125,6 @@ window.CCAJoy=(()=>{
   }
   if(state.events.length)try{await api('/my/joy/seen',{method:'POST',body:{ids:state.events.map(e=>e.id)}});}catch{}
   if(change?.xp>0&&motion())document.querySelectorAll('progress,.journey-track i').forEach(el=>el.animate(Array.from({length:30},(_,i)=>{const t=i/29;return {scale:`${.9+.1*(1-Math.exp(-7*t)*Math.cos(14*t))} 1`};}),{duration:600,easing:'linear'}));
-  showGreeting();
  }
  async function openBundle(el){
   if(busy)return;busy=true;

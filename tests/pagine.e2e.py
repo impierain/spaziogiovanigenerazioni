@@ -41,10 +41,21 @@ def check_chrome(page, who):
     nav.get_by_role('link', name='Area Soci', exact=True).click()
     if who:
         page.get_by_role('heading', name='Area Soci', exact=True).wait_for()
-        shortcuts = page.get_by_role('navigation', name='Accessi rapidi')
-        shortcuts.get_by_text('Comunità, percorso e informazioni', exact=True).click()
-        expect(shortcuts.get_by_role('link', name='Profilo e avatar')).to_be_visible()
-        assert shortcuts.get_by_role('link', name='Area referenti', exact=True).is_visible() == (who == 'referente')
+        more = page.locator('#member-more')
+        expect(more.locator('a[href="#missioni"], a[href="#calendario"], a[href="#spazio"], [data-action="reserve"]')).to_have_count(0)
+        profile = more.get_by_role('link', name='Profilo e avatar', include_hidden=True)
+        expect(profile).to_be_hidden()
+        expect(page.locator('#journey-bar, #feedback-box, dialog[open]')).to_have_count(0)
+        more.locator(':scope > summary').press('Enter')
+        more.get_by_text('Il mio profilo e il mio percorso', exact=True).press('Enter')
+        expect(profile).to_be_visible()
+        expect(page.locator('#wallet-link, #settings-link, #notifications').filter(visible=True)).to_have_count(0)
+        staff = more.get_by_text('Per i referenti', exact=True)
+        assert staff.is_visible() == (who == 'referente')
+        if who == 'referente':
+            staff.click()
+            expect(more.get_by_role('link', name='Area referenti', exact=True)).to_be_visible()
+            expect(profile).to_be_hidden()
     else:
         page.locator('form[data-form="login"]').wait_for()
     page.locator('.top .brand').click()
@@ -55,7 +66,7 @@ def check_chrome(page, who):
         for width in (320, 390, 1280):
             page.set_viewport_size({'width': width, 'height': 844})
             page.goto(f'{BASE}/#home')
-            selector = 'main .member-opening a.btn' if who else 'main .discover-venue a.btn'
+            selector = '#member-presence-action' if who else 'main .discover-venue a.btn'
             primary = page.locator(selector).first
             primary.wait_for(timeout=15000)
             links = nav.get_by_role('link')
@@ -86,6 +97,9 @@ def check_chrome(page, who):
             surface = nav.evaluate('(el) => getComputedStyle(el).backgroundColor')
             assert contrast(outline, surface) >= 3, (scheme, outline, surface)
             assert primary.bounding_box()['height'] >= 48, (who, scheme, width, primary.bounding_box())
+            if who:
+                expect(page.locator('.member-page button:not(.secondary):visible, .member-page a.btn:not(.secondary):visible')).to_have_count(1)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             for hovered in (False, True):
                 if hovered:
                     primary.hover()
@@ -180,16 +194,20 @@ def check_discovery(page, member):
     page.reload()
     feed.get_by_role('button', name='Riprova').wait_for()
 
-def check_discover_presence(page):
-    page.goto(f'{BASE}/#scopri/presenza')
-    action = page.locator('#discover-presence-action')
+def check_presence(page, route, action_id):
+    page.goto(f'{BASE}/#{route}')
+    action = page.locator(f'#{action_id}')
     expect(action).to_have_text('Registra ingresso')
-    expect(action).to_be_focused()
+    if route == 'scopri/presenza':
+        expect(action).to_be_focused()
     action.press('Enter')
     checkin = page.get_by_role('dialog', name='✓ Sei in sede!')
     expect(checkin).to_be_visible()
     assert page.request.get(f'{BASE}/api/checkin').json()['inside']
-    checkin.get_by_role('button', name='Chiudi').press('Enter')
+    if route == 'home':
+        expect(checkin.get_by_role('link', name='Scegli una missione')).to_have_count(0)
+        expect(checkin).to_contain_text('puoi registrare l’uscita da questa pagina')
+    checkin.get_by_role('button', name='Va bene' if route == 'home' else 'Chiudi').press('Enter')
     expect(action).to_have_text('Registra uscita')
     expect(action).to_be_focused()
     action.press('Enter')
@@ -330,7 +348,7 @@ try:
         sys.exit('wrangler dev non risponde')
 
     # pagina → testo che deve comparire
-    member_pages = {'home': 'Prossime attività', 'calendario': 'Serata giochi', 'missioni': 'Missioni', 'comunita': 'Proposte e consultazioni',
+    member_pages = {'home': 'Orari della sede', 'calendario': 'Serata giochi', 'missioni': 'Missioni', 'comunita': 'Proposte e consultazioni',
                     'profilo': 'Il mio personaggio', 'impostazioni': 'Elimina il mio account', 'notifiche': 'Notifiche', 'privacy': 'privacy'}
     organizer_pages = {'referenti': 'In sede adesso', 'referenti/soci': 'Soci', 'referenti/attivita': 'Prossima assemblea',
                        'referenti/gioco': 'Da verificare', 'referenti/sede': 'Prima visita', 'impostazioni': 'Tag NFC all’ingresso'}
@@ -377,25 +395,24 @@ try:
             ctx = browser.new_context(service_workers='block')
             if who:
                 ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens[who], 'domain': 'localhost', 'path': '/', 'secure': True}])
-            # Parti con gli inviti facoltativi già rimandati. L'uscita automatica si prova a parte.
-            ctx.add_init_script(f"""localStorage.setItem('cca-autoout-later', Date.now());
-                localStorage.setItem('cca-greeting-dismiss-{who}',
-                    new Intl.DateTimeFormat('sv-SE', {{timeZone:'Europe/Rome'}}).format(new Date()));""")
+            ctx.add_init_script("localStorage.setItem('cca-autoout-later', Date.now());")
             ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
             check_chrome(ctx.new_page(), who)
             if who in (None, 'socio'):
                 check_discovery(ctx.new_page(), who == 'socio')
             ctx.close()
-        # Uscita registrata in automatico: pop-up all'apertura del sito, «Va bene così» lo chiude e non torna
+        # L'uscita automatica è raggiungibile con un link e resta correggibile.
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, bypass_csp=True)
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
         page = ctx.new_page()
         page.goto(f'{BASE}/#home')
-        page.wait_for_selector('dialog[open]', timeout=15000)
-        if 'Uscita registrata in automatico' not in page.inner_text('dialog[open]'):
-            failures.append('pop-up uscita automatica: testo mancante')
-        page.click('dialog[open] [data-do=ok]')
-        page.wait_for_function("!document.querySelector('dialog[open]')", timeout=5000)
+        correction = page.get_by_role('link', name='Controlla l’uscita registrata in automatico')
+        expect(correction).to_be_visible()
+        expect(page.locator('dialog[open]')).to_have_count(0)
+        correction.click()
+        page.get_by_role('button', name='Va bene così').click()
+        expect(page.get_by_role('heading', name='Area Soci', exact=True)).to_be_visible()
+        expect(correction).to_have_count(0)
         page.goto(f'{BASE}/#correggi-uscita')
         try:
             page.wait_for_function("document.querySelector('main')?.innerText.toLowerCase().includes('nessuna uscita da controllare')", timeout=15000)
@@ -413,8 +430,6 @@ try:
         ctx = browser.new_context(viewport={'width': 390, 'height': 844}, timezone_id='America/Santo_Domingo',
                                   service_workers='block')
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
-        ctx.add_init_script("""localStorage.setItem('cca-greeting-dismiss-socio',
-            new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Rome'}).format(new Date()));""")
         page = ctx.new_page()
         page.goto(f'{BASE}/#home')
         schedule = page.get_by_role('region', name='Orari della sede')
@@ -427,9 +442,21 @@ try:
         availability_form = page.locator('form[data-form="disp-add"]')
         tomorrow_in_rome = datetime.now(ZoneInfo('Europe/Rome')).date() + timedelta(days=1)
         availability_form.locator('input[name="date"]').fill(tomorrow_in_rome.isoformat())
-        availability_form.get_by_role('button', name='Aggiungi').click()
-        expect(page.get_by_text('16:00–20:00', exact=True)).to_be_visible()
-        assert 'Socio Prova' in page.inner_text('main')
+        availability_form.locator('input[name="to"]').fill('15:00')
+        save = availability_form.get_by_role('button', name='Salva disponibilità')
+        save.click()
+        expect(page.locator('#availability-error')).to_be_focused()
+        expect(availability_form.locator('input[name="to"]')).to_have_attribute('aria-invalid', 'true')
+        availability_form.locator('input[name="to"]').fill('20:00')
+        save.click()
+        confirmation = page.get_by_role('dialog', name='Disponibilità salvata')
+        expect(confirmation).to_contain_text('dalle 16:00 alle 20:00')
+        confirmation.get_by_role('button', name='Chiudi').click()
+        expect(page.get_by_role('heading', name='Segna quando puoi aprire')).to_be_focused()
+        expect(page.get_by_text('16:00–20:00', exact=False).filter(visible=True)).to_have_count(1)
+        expect(page.get_by_text('Socio Prova', exact=False).filter(visible=True)).to_have_count(0)
+        page.locator('#availability-more > summary').click()
+        expect(page.get_by_text('16:00–20:00 · Socio Prova')).to_be_visible()
         page.locator('#nav').get_by_role('link', name='Area Soci', exact=True).click()
         schedule.get_by_text('Orari dei prossimi giorni', exact=True).click()
         expect(schedule.locator('.opening-plan')).to_contain_text('16:00–20:00')
@@ -455,7 +482,19 @@ try:
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
         ctx.route('**/api/feedback/prompt', lambda route: route.fulfill(json={'due': False}))
         check_calendar(ctx.new_page())
-        check_discover_presence(ctx.new_page())
+        check_presence(ctx.new_page(), 'scopri/presenza', 'discover-presence-action')
+        check_presence(ctx.new_page(), 'home', 'member-presence-action')
+        page = ctx.new_page()
+        page.goto(f'{BASE}/#disponibilita')
+        mine = page.locator('#availability-mine-summary')
+        expect(mine).to_have_text('Le mie disponibilità (1)')
+        mine.click()
+        page.get_by_role('button', name='Rimuovi disponibilità di').click()
+        page.get_by_role('dialog', name='Confermi l’operazione?').get_by_role('button', name='Conferma').click()
+        removed = page.get_by_role('dialog', name='Disponibilità rimossa')
+        removed.get_by_role('button', name='Va bene').click()
+        expect(mine).to_have_text('Le mie disponibilità (0)')
+        expect(mine).to_be_focused()
         ctx.close()
         browser.close()
 finally:

@@ -153,45 +153,49 @@ async function home(){
   </details>
  </div>`;
 }
-function homeShortcuts(){
- const personal=[
-  ['Prenota un’attività','calendario'],['Missioni','missioni'],['A Putìa','putia'],
-  ['Banca del tempo','banca'],['Proposte e voti','proposte'],['Assemblea e decisioni','assemblea'],
-  ['Trofei','trofei'],['Diario Youthpass','profilo/diario'],['Profilo e avatar','profilo'],
-  ['Statistiche personali','presenze'],['Orari e sede','spazio']
- ];
- const staff=[
-  ['Area referenti','referenti'],['Prenotazioni e presenze agli eventi','referenti/attivita'],
-  ['Convalida missioni','referenti/missioni'],['Soci e inviti','referenti/soci'],
-  ['Ingressi e uscite','referenti/presenze'],['Consegna ricompense','referenti/putia'],
-  ['Convocazioni e decisioni','referenti/assemblea'],['Informazioni della sede','referenti/sede'],
-  ['Statistiche della sede','referenti/statistiche']
- ];
- const links=items=>items.map(([name,route])=>`<a href="#${route}">${name}<span aria-hidden="true"> →</span></a>`).join('');
- return `<nav class="home-shortcuts" aria-label="Accessi rapidi">
-  <h2>Cosa vuoi fare?</h2><div class="shortcut-links shortcut-primary">${links(personal.slice(0,3))}</div>
-  <details class="shortcut-more"><summary>Comunità, percorso e informazioni</summary><div class="shortcut-links">${links(personal.slice(3))}</div></details>
-  ${isOrganizer()?`<h3>Per i referenti</h3><div class="shortcut-links">${links(staff)}</div>`:''}
- </nav>`;
+function memberLinks(items){
+ return `<ul class="member-links" role="list">${items.map(([name,route])=>`<li><a class="member-text-link" href="#${route}">${name}<span aria-hidden="true">→</span></a></li>`).join('')}</ul>`;
+}
+function memberOptions(id,label,content){
+ return `<details class="disclosure" id="${id}" name="member-options"><summary>${label}</summary>${content}</details>`;
 }
 
 async function homeMember(){
- const [acts,mine,st,pres,details,progress,streak,community]=await Promise.all([api('/activities'),api('/my/bookings'),getStatus(),api('/checkin').catch(()=>null),visitInfo(),api('/my/progress').catch(()=>({firstVisitCompleted:false})),getStreaks(),api('/community').catch(()=>null)]);
- const booked=new Map(mine.bookings.map(b=>[b.activityId,b.status]));
- const upcoming=acts.activities.filter(a=>a.starts_at>Date.now()/1000-3600).slice(0,3);
- let extra='';
- if(isOrganizer()){
-  const [inside,pending]=await Promise.all([api('/inside'),api('/chores?status=pending')]);
-  const waiting=pending.chores.filter(c=>c.memberId!==S.me.id).length;
-  extra=`<section class="admin-compact"><h2>Da gestire (per i referenti)</h2><div class="admin-chips"><a href="#referenti/presenze">${pixelIcon(navIcons.comunita)}<strong>${inside.presenti.length}</strong><span>In sede →</span></a><a href="#referenti/missioni">${pixelIcon(navIcons.missioni)}<strong>${waiting}</strong><span>Da verificare →</span></a></div></section>`;
- }
- return title('Area Soci','')+memberOpening(st)+(S.autoOut?card('<h3>Uscita registrata in automatico</h3>'+autoOutForm(S.autoOut)):'')+(S.pushSilent?card('<h3>Le notifiche non ti arrivano?</h3><p>Abbiamo provato a mandartene alcune, ma il telefono non risulta averle mostrate. Controlla che non siano silenziate o in «Non disturbare», oppure riattivale.</p>'+link('Apri le impostazioni','#impostazioni')):'')+presenceCta(pres)+await pushNudge()+await aulaCard(false)+(window.CCAJoy?.homePanel()||'')+
- `<div class="grid stats home-stats" aria-label="Personaggio, Tumazzi e partecipazione settimanale">${card(profileChip()+`<a class="profile-wallet" href="#putia" aria-label="${tumazzi(S.totals.cheese)} · apri A Putìa">${pixelIcon(cheese)}<span>Tumazzi</span><strong>${S.totals.cheese}</strong></a>`,'profile-stat')}
- ${streakPanel(streak)}</div>`+
- monthlyGoal(community?.monthlyGoal)+homeShortcuts()+extra+
- (progress.firstVisitCompleted?'':firstVisit(st,details,nextActivity(acts.activities)))+
- section('Scambia tempo e competenze',timeBankCard())+
- section('Prossime attività',upcoming.length?grid(upcoming.map(a=>card(`<h3>${esc(a.name)}</h3><p>${activityDate(a.starts_at)}</p><p>${a.access_mode==='open'?'Accesso libero':a.available>0?`${a.available} posti liberi`:'Posti esauriti'}</p>${booked.has(a.id)?badge(statusText[booked.get(a.id)]):''}${activityDescription(a)}`)),'three')+link('Tutto il calendario','calendario'):card('<p>Non ci sono attività in calendario.</p>'));
+ const [st,pres,community,push,aula]=await Promise.all([
+  getStatus(),api('/checkin').catch(()=>null),api('/community').catch(()=>null),
+  pushNudge().catch(()=>''),aulaCard(false)
+ ]);
+ const personal=memberLinks([
+  ['Profilo e avatar','profilo'],['Le mie presenze','presenze'],['Diario Youthpass','profilo/diario'],
+  ['Trofei','trofei'],['Ricompense e Tumazzi','putia']
+ ]);
+ const communityLinks=memberLinks([
+  ['Banca del tempo','banca'],['Proposte e voti','proposte'],['Assemblea e decisioni','assemblea']
+ ]);
+ const settings=memberLinks([
+  [S.unread?`Notifiche da leggere (${S.unread})`:'Notifiche','notifiche'],['Impostazioni','impostazioni'],
+  ['Suggerisci una modifica','suggerimenti']
+ ]);
+ const staff=isOrganizer()?memberOptions('member-staff','Per i referenti',memberLinks([
+  ['Area referenti','referenti'],['Prenotazioni e presenze agli eventi','referenti/attivita'],
+  ['Convalida missioni','referenti/missioni'],['Soci e inviti','referenti/soci'],
+  ['Ingressi e uscite','referenti/presenze'],['Consegna ricompense','referenti/putia'],
+  ['Convocazioni e decisioni','referenti/assemblea'],['Modifica le informazioni della sede','referenti/sede'],
+  ['Statistiche della sede','referenti/statistiche']
+ ])):'';
+ const extras=(window.CCAJoy?.homePanel()||'')+monthlyGoal(community?.monthlyGoal);
+ const notificationHelp=S.pushSilent?'<p>Le notifiche potrebbero essere silenziate. Puoi controllarle dalle impostazioni.</p>':'';
+ return `<div class="member-page">${title('Area Soci','')}
+  ${memberOpening(st,pres)}
+  <details class="member-more disclosure" id="member-more">
+   <summary>Altro</summary>
+   ${memberOptions('member-personal','Il mio profilo e il mio percorso',personal)}
+   ${memberOptions('member-community','Scambi, proposte e assemblea',communityLinks)}
+   ${extras?memberOptions('member-extras','Idee e iniziative della comunità',extras):''}
+   ${memberOptions('member-settings','Notifiche e impostazioni',settings+notificationHelp+push+aula)}
+   ${staff}
+  </details>
+ </div>`;
 }
 
 const calendarRoute=id=>`#calendario/${encodeURIComponent(id)}`;
@@ -328,11 +332,11 @@ async function suggerimenti(){
 }
 let feedbackChecked='';
 async function feedbackPrompt(){
- if(!S.me||feedbackChecked===S.me.id||location.hash.startsWith('#suggerimenti'))return;
+ if(!S.me||feedbackChecked===S.me.id||memberTaskRoute()||location.hash.startsWith('#suggerimenti'))return;
  feedbackChecked=S.me.id;
  let due=false;
  try{due=(await api('/feedback/prompt')).due;}catch{return;}
- if(!due||document.querySelector('#feedback-box')||!claimPopup('feedback'))return;
+ if(!due||memberTaskRoute()||document.querySelector('#feedback-box')||!claimPopup())return;
  const box=document.createElement('div');
  box.id='feedback-box';box.className='feedback-prompt';box.setAttribute('role','dialog');box.setAttribute('aria-label','Valutazione di Cca Siemmu');
  box.innerHTML=`<form><h2>Come ti trovi con Cca Siemmu?</h2><p class="muted">Ci vuole un minuto e ci aiuta a migliorare. La risposta è anonima per i referenti.</p>${stars('rating')}${textArea('message','Un commento, un suggerimento, una critica (facoltativo)',400)}<div class="feedback-actions"><button>Invia</button><button type="button" class="secondary" data-later>Più tardi</button></div></form>`;

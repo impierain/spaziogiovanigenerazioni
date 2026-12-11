@@ -194,10 +194,9 @@ addEventListener('appinstalled',()=>{pref.set('app-installed','1');if(S.me)S.app
 // L'app è già sul telefono: lo sappiamo dall'account (visite fatte dall'app) o da questo browser.
 const hasApp=()=>pref.get('app-installed','')==='1'||!!S.appInstalled;
 const isStandalone=()=>!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches);
-const isMobile=()=>/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
 const isIos=()=>/iPhone|iPad|iPod/.test(navigator.userAgent);
 const snoozed=(key,days)=>Date.now()-Number(pref.get(key,0))<days*864e5;
-// Con l'app installata ma senza notifiche: serve a far comparire l'invito nella home e nel pop-up.
+// Con l'app installata ma senza notifiche, l'invito compare nelle opzioni dell'Area Soci.
 async function wantsPushPrompt(){
  return isStandalone()&&pushSupported()&&Notification.permission!=='denied'&&!await pushOn();
 }
@@ -205,38 +204,11 @@ async function pushNudge(){
  if(!S.me||!await wantsPushPrompt())return '';
  return card(`<h3>Attiva le notifiche 🔔</h3><p>Hai l’app: attiva le notifiche per non perdere promemoria, aula studio aperta e novità. Se ti arriva la notifica di prova e la confermi, ricevi <strong>1 Tumazzu</strong> in regalo.</p>${btn('Attiva le notifiche','push-toggle')}`,'push-nudge');
 }
-let appPromptShown=false;
-// Un solo pop-up per visita, in quest'ordine: installa l'app / attiva le notifiche, poi il saluto del giorno, poi la valutazione.
-let popupUsed=false,appPromptKindCache='';
-function claimPopup(kind){
- if(popupUsed||(kind!=='app'&&appPromptKindCache))return false;
+// Fuori dalle viste operative, mostra un solo avviso automatico per visita.
+let popupUsed=false;
+function claimPopup(){
+ if(popupUsed)return false;
  popupUsed=true;return true;
-}
-window.ccaClaimPopup=claimPopup;
-async function appPromptKind(){
- if(appPromptShown||!S.me)return '';
- if(!isStandalone())return isMobile()&&!hasApp()&&!snoozed('install-later',7)?'install':'';
- return !snoozed('push-later',3)&&await wantsPushPrompt()?'push':'';
-}
-async function appPrompt(page){
- if(appPromptShown||page!=='home'||!S.me)return;
- const kind=appPromptKindCache||await appPromptKind();
- appPromptKindCache='';
- if(!kind||document.querySelector('dialog[open]')||!claimPopup('app'))return;
- appPromptShown=true;
- const dialog=document.createElement('dialog');dialog.className='confirm-dialog';dialog.setAttribute('aria-labelledby','app-prompt-title');
- const steps=installSteps();
- dialog.innerHTML=kind==='install'
-  ?`<h2 id="app-prompt-title">Porta l’app con te 📲</h2><p>Aggiungi CCA SIEMMU alla schermata Home: si apre come un’app, più veloce, e potrai ricevere le notifiche.</p>${installEvent?'':steps}<form method="dialog">${installEvent?'<button type="button" data-do="install">Installa l’app</button>':''}<button value="later" class="secondary">Più tardi</button></form>`
-  :`<h2 id="app-prompt-title">Attiva le notifiche 🔔</h2><p>Ti avvisiamo di promemoria, aula studio aperta e novità, anche a sito chiuso. Se confermi la notifica di prova ricevi <strong>1 Tumazzu</strong> in regalo.</p><form method="dialog"><button type="button" data-do="push">Attiva le notifiche</button><button value="later" class="secondary">Più tardi</button></form>`;
- dialog.addEventListener('click',async e=>{
-  const what=e.target.closest('[data-do]')?.dataset.do;if(!what)return;
-  if(what==='install'){try{installEvent.prompt();await installEvent.userChoice;}catch{}dialog.close();return;}
-  try{say(await togglePush());}catch(err){say(err.message||'Non sono riuscito ad attivarle.',true);}
-  dialog.close();render();
- });
- dialog.addEventListener('close',()=>{pref.set(kind==='install'?'install-later':'push-later',String(Date.now()));dialog.remove();},{once:true});
- document.body.append(dialog);dialog.showModal();
 }
 
 async function pushCard(){

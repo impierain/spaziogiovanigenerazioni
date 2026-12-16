@@ -32,13 +32,13 @@ export async function publicHours({db}) {
 }
 
 // Per i soci: chi apre, con i nomi.
-export async function list({db, member}) {
+export async function list({env, db, member}) {
  const now = Math.floor(Date.now() / 1000);
  const start = romeDayStart(now * 1000);
  const {results} = await db.prepare(`SELECT a.id, a.starts_at AS startsAt, a.ends_at AS endsAt, a.member_id AS memberId,
    COALESCE(m.pseudonym, NULLIF(a.label, ''), 'Qualcuno') AS name FROM availability a LEFT JOIN members m ON m.id = a.member_id
    WHERE a.ends_at > ? AND a.starts_at < ? ORDER BY a.starts_at`).bind(now, start + 28 * 86400).all();
- return json({slots: results.map(r => ({...r, mine: r.memberId === member.id, memberId: undefined}))});
+ return json({slots: results.map(r => ({...r, mine: r.memberId === member.id, memberId: undefined})), calendarWrite: configured(env)});
 }
 
 export async function create({request, env, db, member}) {

@@ -142,4 +142,8 @@ assert.equal(query("SELECT COUNT(*) AS n FROM availability WHERE source='calenda
 delete env.GOOGLE_ICAL_URL;
 await assert.rejects(()=>syncCalendar(env,Date.now(),notShared),/non condiviso/);
 assert.equal(query("SELECT COUNT(*) AS n FROM availability WHERE source='calendar'",[],'first').n,1);
+// Il tipo di collegamento è visibile alla pagina: lettura e scrittura solo con la chiave dell'account di servizio.
+assert.equal((await (await request('/disponibilita','a')).json()).calendarWrite,true);
+delete env.GOOGLE_SA_KEY;
+assert.equal((await (await request('/disponibilita','a')).json()).calendarWrite,false);
 console.log('ok disponibilita');

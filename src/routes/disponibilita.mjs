@@ -103,12 +103,23 @@ export const isAvailability = e => e.colorId === AVAILABILITY_COLOR || /disponib
 
 // Ogni 15 minuti: il Calendar entra nell'app, e ciò che è nato nell'app e non è ancora nel Calendar ci va.
 export async function syncCalendar(env, nowMs = Date.now(), fetcher = fetch) {
- const writable = configured(env);
+ let writable = configured(env);
+ let warning = '';
  if (!writable && !env.GOOGLE_ICAL_URL) return {skipped: true};
  const now = Math.floor(nowMs / 1000);
  const from = romeDayStart(nowMs);
  const to = from + DAYS_AHEAD * 86400;
- const events = (writable ? await listEvents(env, from, to, fetcher) : await readIcal(env.GOOGLE_ICAL_URL, from, to, fetcher)).filter(isAvailability);
+ let all;
+ if (writable) {
+  try { all = await listEvents(env, from, to, fetcher); } catch (error) {
+   // Collegamento in scrittura rotto: si continua a leggere dal link iCal, se c'è, e si dice perché la scrittura non va.
+   if (!env.GOOGLE_ICAL_URL) throw error;
+   warning = String(error.message ?? error).slice(0, 120);
+   writable = false;
+  }
+ }
+ if (!all) all = await readIcal(env.GOOGLE_ICAL_URL, from, to, fetcher);
+ const events = all.filter(isAvailability);
  const {results: members} = await env.DB.prepare(`SELECT id, email, pseudonym, COALESCE(full_name, '') AS full_name FROM members WHERE status = 'approved'`).all();
  const {results: rows} = await env.DB.prepare('SELECT id, gcal_id, starts_at, ends_at FROM availability WHERE starts_at >= ? AND starts_at < ?').bind(from, to).all();
  const known = new Map(rows.filter(r => r.gcal_id).map(r => [r.gcal_id, r]));
@@ -137,7 +148,7 @@ export async function syncCalendar(env, nowMs = Date.now(), fetcher = fetch) {
   const gcal = await insertEvent(env, `${r.name} disponibile`, r.starts_at, r.ends_at, fetcher);
   if (gcal) { await env.DB.prepare('UPDATE availability SET gcal_id = ? WHERE id = ?').bind(gcal, r.id).run(); pushed++; }
  }
- return {added, changed, removed, pushed};
+ return {added, changed, removed, pushed, ...(warning ? {warning} : {})};
 }
 
 // Un'ora prima: chi ha dato la disponibilità riceve il promemoria per aprire.
@@ -192,7 +203,7 @@ export async function syncNow({env}) {
  if (!configured(env) && !env.GOOGLE_ICAL_URL) return json({ok: false, message: 'Il collegamento con Google Calendar non è ancora impostato.'});
  try {
   const r = await syncCalendar(env);
-  return json({ok: true, mode: configured(env) ? 'lettura e scrittura' : 'sola lettura', ...r});
+  return json({ok: true, mode: configured(env) && !r.warning ? 'lettura e scrittura' : 'sola lettura', ...r});
  } catch (error) {
   return json({ok: false, message: `Il Calendar non risponde: ${String(error.message ?? error).slice(0, 80)}`});
  }

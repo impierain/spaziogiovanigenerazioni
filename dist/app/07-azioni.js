@@ -132,7 +132,7 @@ const actions={
  },null,{rerender:true});},
  async 'autoout-fix'(_f,v,id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ora',time:v('time')}}),'Ora di uscita corretta. Grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
  async 'autoout-ok'(id){await run(()=>api('/sede/uscita-automatica',{method:'POST',body:{id:Number(id),answer:'ok'}}),'Va bene, grazie!',{rerender:false})&&(S.autoOut=null,location.hash==='#home'?render():(location.hash='#home'));},
- async 'disp-sync'(){let msg='';if(await run(async()=>{const r=await api('/disponibilita/sincronizza',{method:'POST',body:{}});msg=r.ok?`Collegamento funzionante (${r.mode}): ${r.added} nuove, ${r.changed} modificate, ${r.removed} tolte.`:r.message;},null,{rerender:true}))say(msg);},
+ async 'disp-sync'(){let msg='';if(await run(async()=>{const r=await api('/disponibilita/sincronizza',{method:'POST',body:{}});msg=r.ok?`Collegamento funzionante (${r.mode}): ${r.added} nuove, ${r.changed} modificate, ${r.removed} tolte.${r.warning?` Scrittura sul Calendar non attiva: ${r.warning}.`:''}`:r.message;},null,{rerender:true}))say(msg);},
  async 'disp-remove'(id){
   const route=location.hash;
   const ok=await run(()=>api(`/disponibilita/${encodeURIComponent(id)}`,{method:'DELETE'}),null);

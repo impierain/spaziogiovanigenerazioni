@@ -42,13 +42,14 @@ async function accessToken(env, fetcher) {
  return cached.token;
 }
 
-async function call(env, path, init = {}, fetcher = fetch) {
+async function call(env, path, init = {}, fetcher = fetch, strict = false) {
  const token = await accessToken(env, fetcher);
  const res = await fetcher(`${API}/calendars/${encodeURIComponent(CALENDAR_ID)}${path}`, {
   ...init, headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'}
  });
- if (res.status === 404 || res.status === 410) return null;
- if (!res.ok) throw new Error(`Google Calendar ${res.status}`);
+ // Per la lettura un 404 vuol dire «calendario non condiviso con l'account di servizio»: mai scambiarlo per «calendario vuoto».
+ if (!strict && (res.status === 404 || res.status === 410)) return null;
+ if (!res.ok) throw new Error(res.status === 404 ? 'Google Calendar 404: calendario non condiviso con l’account di servizio' : res.status === 403 ? 'Google Calendar 403: API Calendar non abilitata o permessi insufficienti' : `Google Calendar ${res.status}`);
  return res.status === 204 ? {} : res.json();
 }
 
@@ -58,7 +59,7 @@ export async function listEvents(env, fromSec, toSec, fetcher = fetch) {
  do {
   const q = new URLSearchParams({timeMin: new Date(fromSec * 1000).toISOString(), timeMax: new Date(toSec * 1000).toISOString(), singleEvents: 'true', showDeleted: 'false', maxResults: '250'});
   if (pageToken) q.set('pageToken', pageToken);
-  const page = await call(env, `/events?${q}`, {}, fetcher);
+  const page = await call(env, `/events?${q}`, {}, fetcher, true);
   events.push(...(page?.items ?? []));
   pageToken = page?.nextPageToken ?? '';
  } while (pageToken);

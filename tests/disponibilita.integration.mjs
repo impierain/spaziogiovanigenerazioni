@@ -126,7 +126,7 @@ assert.equal(await sendWeeklyAvailabilityReminder(env,sat.getTime()-86400000),0)
 const {parseIcs}=await import(pathToFileURL(join(root,'src/lib/ical.mjs')));
 const ics=['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:aa1@google.com','DTSTART:20261210T150000Z','DTEND:20261210T190000Z','SUMMARY:Giorgia dispo',' nibile','STATUS:CONFIRMED','END:VEVENT','BEGIN:VEVENT','UID:aa2@google.com','DTSTART;TZID=Europe/Rome:20261211T170000','DTEND;TZID=Europe/Rome:20261211T200000','SUMMARY:Assemblea','END:VEVENT','BEGIN:VEVENT','UID:aa3@google.com','DTSTART;VALUE=DATE:20261212','DTEND;VALUE=DATE:20261213','SUMMARY:Tutto il giorno disponibile','END:VEVENT','END:VCALENDAR'].join('\r\n');
 const parsed=parseIcs(ics);assert.equal(parsed.length,2);assert.equal(parsed[0].summary,'Giorgia disponibile');assert.equal(parsed[1].start,Date.UTC(2026,11,11,16,0)/1000);
-delete env.GOOGLE_SA_KEY;query("DELETE FROM availability");
+const saKey=env.GOOGLE_SA_KEY;delete env.GOOGLE_SA_KEY;query("DELETE FROM availability");
 const t1=new Date(Date.now()+2*86400000);t1.setUTCHours(15,0,0,0);const z=d=>d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
 const ics2=['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:x1','DTSTART:'+z(t1),'DTEND:'+z(new Date(t1.getTime()+4*3600000)),'SUMMARY:Giorgia disponibile','END:VEVENT','END:VCALENDAR'].join('\r\n');
 env.GOOGLE_ICAL_URL='https://calendar.example/secret.ics';
@@ -134,4 +134,12 @@ const fakeIcs=async()=>new Response(ics2);
 r=await syncCalendar(env,Date.now(),fakeIcs);assert.equal(r.added,1);
 const row=query("SELECT id,member_id,source FROM availability",[],'all').results[0];assert.equal(row.member_id,'a');assert.equal(row.source,'calendar');
 assert.equal((await request('/disponibilita/'+row.id,'a','DELETE')).status,409);
+// Account di servizio impostato ma calendario non condiviso (404): niente cancellazioni, si legge dal link iCal e si dice perché la scrittura non va.
+env.GOOGLE_SA_KEY=saKey;
+const notShared=async(url)=>{url=String(url);if(url.includes('oauth2'))return Response.json({access_token:'t',expires_in:3600});if(url.includes('googleapis.com/calendar'))return new Response('{}',{status:404});return new Response(ics2);};
+r=await syncCalendar(env,Date.now(),notShared);assert.match(r.warning,/non condiviso/);assert.equal(r.removed,0);
+assert.equal(query("SELECT COUNT(*) AS n FROM availability WHERE source='calendar'",[],'first').n,1);
+delete env.GOOGLE_ICAL_URL;
+await assert.rejects(()=>syncCalendar(env,Date.now(),notShared),/non condiviso/);
+assert.equal(query("SELECT COUNT(*) AS n FROM availability WHERE source='calendar'",[],'first').n,1);
 console.log('ok disponibilita');

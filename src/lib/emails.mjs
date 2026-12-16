@@ -54,3 +54,24 @@ export const proposalEmail = (name, {proposal, when}) => layout({
  intro: `Ciao ${name}, il gruppo ha votato e i referenti hanno portato la tua idea in calendario.`, items: [{title: proposal, text: when || ''}],
  button: 'Guarda il calendario', url: `${SITE}/#calendario`
 });
+
+// Promemoria mensile per chi non ha l'app o non ha confermato le notifiche.
+const STEPS_COMMON = ['Apri CCA SIEMMU dall’icona e accedi.', 'Dal profilo tocca «Attiva le notifiche» e consenti.', 'Quando arriva la notifica di prova, toccala per confermare: ricevi 1 Tumazzu in regalo.'];
+const numbered = steps => steps.map((x, i) => `${i + 1}. ${x}`).join(' ');
+export const notificationsEmail = (name, {hasApp}) => layout({
+ subject: hasApp ? 'Attiva le notifiche di CCA SIEMMU · un minuto' : 'Scarica l’app di CCA SIEMMU e attiva le notifiche · un minuto',
+ title: hasApp ? 'Accendi le notifiche!' : 'Metti CCA SIEMMU sul telefono!',
+ eyebrow: 'UN PROMEMORIA GENTILE',
+ greeting: `Ciao ${name},`,
+ intro: hasApp
+  ? 'hai l’app, ma le notifiche non risultano attive o confermate. Con le notifiche sai subito quando la sede è aperta, chi apre, quali attività ti aspettano e quando arrivano i tuoi premi.'
+  : 'ti sei iscrittə a CCA SIEMMU, ma sul tuo telefono non risulta ancora l’app. Con l’app e le notifiche sai subito quando la sede è aperta, chi apre, quali attività ti aspettano e quando arrivano i tuoi premi. Ci vuole un minuto.',
+ itemsTitle: 'Come si fa sul tuo telefono',
+ items: [
+  {title: 'iPhone', text: numbered(['In Safari apri il sito e tocca Condividi → «Aggiungi alla schermata Home».', ...STEPS_COMMON])},
+  {title: 'Android', text: numbered(['In Chrome apri il sito, tocca i tre puntini → «Installa app» (o «Aggiungi a schermata Home»).', ...STEPS_COMMON])}
+ ],
+ button: 'Guarda la guida passo passo', url: `${SITE}/#guida-notifiche`,
+ note: 'Se qualcosa non funziona scrivi a Piero o a Giancarlo: ti aiutano in due minuti.',
+ footerNote: 'Ti scriviamo al massimo una volta al mese, e solo finché le notifiche non sono attive.'
+});

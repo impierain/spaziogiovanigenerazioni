@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inviteEmail, sendEmail} from '../src/lib/email.mjs';
-import {stillInsideEmail, reminderEmail, weeklyEmail, trophyEmail, redemptionEmail, exchangeEmail, proposalEmail} from '../src/lib/emails.mjs';
+import {stillInsideEmail, reminderEmail, weeklyEmail, trophyEmail, redemptionEmail, exchangeEmail, proposalEmail, notificationsEmail} from '../src/lib/emails.mjs';
 
 const url = 'https://cca.example/#imposta-password/token_segreto?one=1&two=2';
 test('Invito e recupero mantengono link, scadenza e istruzioni anche in testo semplice', () => {
@@ -28,7 +28,9 @@ test('Tutti i messaggi producono HTML sicuro e una versione testuale con la dest
   redemptionEmail(name, {reward: 'Bicchiere <script>', cost: 5, balance: 3}),
   redemptionEmail(name, {reward: 'Bicchiere <script>', cost: 5, status: 'delivered'}),
   exchangeEmail(name, {title: 'Scambio <script>', text: 'Un’ora insieme'}),
-  proposalEmail(name, {proposal: 'Serata <script>', when: 'Sabato alle 17:00'})
+  proposalEmail(name, {proposal: 'Serata <script>', when: 'Sabato alle 17:00'}),
+  notificationsEmail(name, {hasApp: false}),
+  notificationsEmail(name, {hasApp: true})
  ];
  for (const mail of mails) {
   assert.ok(mail.subject && mail.text && mail.html);

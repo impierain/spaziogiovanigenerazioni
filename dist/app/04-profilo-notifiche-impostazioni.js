@@ -344,3 +344,15 @@ async function impostazioni(avatarOpen=false){
  ],'two'))+
  (isOrganizer()?`<h2 class="settings-group">Sede (solo referenti)</h2>`+await sedeCards():'');
 }
+
+/* ---- guida pubblica: app e notifiche, passo passo (link nell'email mensile) ---- */
+function guidaNotifiche(){
+ const steps=list=>`<ol class="reading-copy">${list.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+ const common=['Apri CCA SIEMMU dall’icona sulla schermata Home e accedi.','Vai su <strong>Profilo</strong> e tocca <strong>Attiva le notifiche</strong>, poi consenti.','Ti arriva una notifica di prova: toccala per confermare. Ricevi <strong>1 Tumazzu</strong> in regalo.'];
+ return title('App e notifiche','Un minuto per non perdere più orari, aperture e attività.')+
+ section('Perché conviene',card('<p class="reading-copy">Con le notifiche sai subito quando la sede è aperta, chi apre, quali attività ti aspettano, se ti sei dimenticato di uscire e quando puoi ritirare un premio.</p>'))+
+ section('iPhone',card(steps(['Apri il sito in <strong>Safari</strong> (non da altre app).','Tocca <strong>Condividi</strong> → «Aggiungi alla schermata Home» → Aggiungi.',...common])+'<p class="muted">Servono iOS 16.4 o più recente. Le notifiche funzionano solo se apri l’app dall’icona, non da Safari.</p>'))+
+ section('Android',card(steps(['Apri il sito in <strong>Chrome</strong>.','Tocca i tre puntini → <strong>Installa app</strong> (o «Aggiungi a schermata Home»).',...common])))+
+ section('Non funziona?',card(steps(['Controlla nelle impostazioni del telefono che le notifiche di CCA SIEMMU siano consentite.','Togli «Non disturbare» e il risparmio energia spinto, che a volte le blocca.','Da Profilo → Notifiche tocca di nuovo «Invia prova».','Se usi un browser diverso da Safari (iPhone) o Chrome (Android), prova con quelli.'])))+
+ section('Hai ancora problemi?',card('<p class="reading-copy">Scrivi a <strong>Piero</strong> o a <strong>Giancarlo</strong>: ti aiutano in due minuti, di persona in sede o da remoto. Puoi anche scrivere a <a href="mailto:spaziogiovanigenerazioni@gmail.com">spaziogiovanigenerazioni@gmail.com</a>.</p>'));
+}

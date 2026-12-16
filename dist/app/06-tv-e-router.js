@@ -193,7 +193,7 @@ async function render(focus=false){
  if(S.me&&!discovery)checkLevelUp();
  document.body.classList.toggle('tv',page==='tv');
  document.body.classList.toggle('discovery',discovery);
- const known=['scopri','comunita','assemblea','trofei','mercato','putia','banca','proposte','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita'];
+ const known=['scopri','comunita','assemblea','trofei','mercato','putia','banca','proposte','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita','guida-notifiche'];
  const active=known.includes(page)?page:'';
  renderChrome(active);
  await recordAppDay();
@@ -220,6 +220,7 @@ async function render(focus=false){
   else if(page==='banca')html=await banca();
   else if(page==='proposte')html=await proposte();
   else if(page==='privacy')html=privacy();
+  else if(page==='guida-notifiche')html=guidaNotifiche();
   else if(page==='suggerimenti')html=await suggerimenti();
   else if(page==='notifiche-ok')html=await notificheOk(detail);
   else if(page==='tv')html=await tvPage();

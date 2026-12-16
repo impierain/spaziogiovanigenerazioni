@@ -5,7 +5,7 @@ import {recordAccess} from './routes/accessi.mjs';
 import {announceIfAlreadyOpen} from './routes/aula.mjs';
 import {syncCalendar, sendOpenerReminders, sendWeeklyAvailabilityReminder} from './routes/disponibilita.mjs';
 import {getSetting} from './routes/space.mjs';
-import {mailMember, stillInsideEmail} from './lib/emails.mjs';
+import {mailMember, stillInsideEmail, notificationsEmail} from './lib/emails.mjs';
 import {romeDay, romeWeekday} from './lib/time.mjs';
 
 const when = sec => new Intl.DateTimeFormat('it-IT', {timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}).format(new Date(sec * 1000));
@@ -89,6 +89,34 @@ export async function sendWeeklySummary(env, nowMs = Date.now()) {
    {title: `${proposals} ${proposals === 1 ? 'proposta aperta' : 'proposte aperte'} da guardare`}
   ];
   await notify(db, id, {kind: 'riepilogo', level: 'info', title: 'Riepilogo della settimana', body: lines.map(l => l.title).join(' · ')});
+ }
+ return sent;
+}
+
+// Una volta al mese, a chi non ha l'app o non ha confermato le notifiche: email con il tutorial.
+// Al massimo 20 invii al giorno, così il carico resta leggero e i soci vengono raggiunti a scaglioni.
+export const NOTIFICATION_MAIL_DAILY_LIMIT = 20;
+export const NOTIFICATION_MAIL_EVERY_DAYS = 30;
+export async function sendNotificationNudges(env, nowMs = Date.now()) {
+ if (!env.MAIL_FROM || !(env.BREVO_API_KEY || env.RESEND_API_KEY)) return 0;
+ const db = env.DB;
+ const now = Math.floor(nowMs / 1000);
+ const {results} = await db.prepare(`SELECT m.id,
+    (EXISTS (SELECT 1 FROM reminders_sent a WHERE a.kind = 'app-installata' AND a.member_id = m.id)
+      OR EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.member_id = m.id)) AS hasApp
+  FROM members m
+  WHERE m.status = 'approved' AND m.email NOT LIKE '%@demo.test'
+   AND NOT EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.member_id = m.id AND p.confirmed_at IS NOT NULL)
+   AND NOT EXISTS (SELECT 1 FROM reminders_sent r WHERE r.kind = 'notifiche-mail' AND r.member_id = m.id AND r.sent_at > ?)
+  ORDER BY m.id LIMIT ?`).bind(now - NOTIFICATION_MAIL_EVERY_DAYS * 86400, NOTIFICATION_MAIL_DAILY_LIMIT).all();
+ let sent = 0;
+ for (const r of results) {
+  const result = await mailMember(env, db, r.id, name => notificationsEmail(name, {hasApp: !!r.hasApp}));
+  // Se il servizio email non risponde si smette per oggi; un indirizzo non valido si salta senza bloccare gli altri.
+  if (!result.sent && result.reason !== 'indirizzo non valido') break;
+  if (!result.sent) continue;
+  await db.prepare(`INSERT INTO reminders_sent (kind, ref, member_id, sent_at) VALUES ('notifiche-mail', ?, ?, ?) ON CONFLICT(kind, ref, member_id) DO UPDATE SET sent_at = excluded.sent_at`).bind(romeDay(nowMs), r.id, now).run();
+  sent++;
  }
  return sent;
 }
@@ -233,8 +261,9 @@ export async function runDaily(env, nowMs = Date.now()) {
  const reminders = await sendReminders(env, nowMs);
  const weekly = romeWeekday(nowMs) === 0 ? await sendWeeklySummary(env, nowMs) : 0;
  const idle = await checkMailIdle(env, nowMs);
+ const nudges = await sendNotificationNudges(env, nowMs);
  // Il registro delle notifiche si tiene 30 giorni.
  await env.DB.prepare('DELETE FROM rate_limits WHERE at < ?').bind(Math.floor(nowMs / 1000) - 86400).run();
  await env.DB.prepare('DELETE FROM push_log WHERE sent_at < ?').bind(Math.floor(nowMs / 1000) - 30 * 86400).run();
- return {reminders, weekly, idle};
+ return {reminders, weekly, idle, nudges};
 }

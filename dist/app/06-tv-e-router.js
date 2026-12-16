@@ -90,7 +90,8 @@ async function disponibilitaPage(){
    <details class="disclosure member-more" id="availability-more"><summary>Altro</summary>
     <h2>Chi apre nei prossimi giorni</h2>${upcoming}
     <details class="disclosure" id="availability-sync"><summary>Collegamento a Google Calendar</summary>
-     <p>Nel calendario condiviso scrivi «disponibile» nel titolo o usa il colore verde. L’app aggiorna gli orari entro 15 minuti.</p>
+     <p>Nel calendario condiviso scrivi «disponibile» o «aula studio» nel titolo. L’app aggiorna gli orari entro 15 minuti.</p>
+     ${result.calendarWrite?'<p>Quello che segni qui compare anche sul Google Calendar.</p>':'<p><strong>Il collegamento è in sola lettura</strong>: le disponibilità segnate qui restano nell’app e non vanno sul Google Calendar.</p>'}
      ${isOrganizer()?btn('Aggiorna da Google Calendar','disp-sync','',{secondary:true}):''}
     </details>
    </details>

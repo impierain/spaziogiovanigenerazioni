@@ -81,7 +81,7 @@ function discoveryFeed(activities,address){
 
 function homeIntro(){
  return `<header class="discover-intro">
-  <div><h1>CCA SIEMMU</h1><p>Uno spazio gratuito per studiare, incontrarsi e proporre attività, tra Cammarata e San Giovanni Gemini.</p></div>
+  <div><h1>CCA <span>SIEMMU</span></h1><p>Uno spazio gratuito per studiare, incontrarsi e proporre attività, tra Cammarata e San Giovanni Gemini.</p></div>
   <div class="discover-landscape" aria-hidden="true">
    <img class="discover-day" src="art/paesaggi/borgo-v2-giorno.webp" alt="" width="1536" height="1024" decoding="async">
    <img class="discover-night" src="art/paesaggi/borgo-v2-notte.webp" alt="" width="1536" height="1024" decoding="async">

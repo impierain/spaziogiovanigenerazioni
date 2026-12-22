@@ -9,7 +9,7 @@ const navBySession={
  guest:['scopri','calendario','spazio','accedi'],
  member:['scopri','calendario','home','missioni','comunita']
 };
-const communityNavPages=new Set(['banca','assemblea','proposte','mercato','putia']);
+const communityNavPages=new Set(['banca','assemblea','proposte','putia']);
 const memberNavPages=new Set(['profilo','presenze','trofei','referenti','impostazioni','notifiche','disponibilita','correggi-uscita']);
 if(typeof ResizeObserver==='function'){
  new ResizeObserver(([entry])=>{
@@ -41,7 +41,7 @@ function renderChrome(active){
  const gear=document.querySelector('#settings-link');
  if(gear){gear.hidden=!showMemberControls;if(!gear.innerHTML.includes('svg'))gear.innerHTML=gearIcon();if(active==='impostazioni')gear.setAttribute('aria-current','page');else gear.removeAttribute('aria-current');}
  const wallet=document.querySelector('#wallet-link');
- wallet.hidden=!showMemberControls||active==='profilo';
+ wallet.hidden=!showMemberControls||['profilo','comunita'].includes(active);
  if(!wallet.hidden){wallet.innerHTML=pixelIcon(cheese)+`<span>${S.totals.cheese}</span>`;wallet.setAttribute('aria-label',`${tumazzi(S.totals.cheese)} · apri la Putìa`);wallet.setAttribute('href','#putia');}
 }
 
@@ -165,21 +165,46 @@ function celebrate(n){
 /* ---- comunità: trofei, Putìa, banca del tempo, proposte ---- */
 const ARTS=[['star','Stella'],['pin','Spilla'],['book','Libro'],['bag','Borsa'],['shirt','Maglietta'],['heart','Cuore'],['plant','Pianta'],['camera','Foto'],['cup','Bicchiere']];
 const dayLong=sec=>fmt(sec,{day:'numeric',month:'long',year:'numeric'});
-function timeBankCard(){
- return card(`<div class="feature-heading">${pixelIcon(navIcons.comunita)}<h3>Banca del tempo</h3></div><p>Metti a disposizione un’ora di quello che sai fare o chiedi una mano a un’altra persona dello spazio.</p>${link('Apri la Banca del tempo','banca')}`,'time-bank');
-}
 async function comunita(){
  if(!S.me)return needLogin();
- const [tr,prop]=await Promise.all([api('/trophies').catch(()=>({trophies:[]})),api('/proposals').catch(()=>({proposals:[]}))]);
- const got=tr.trophies.filter(t=>t.earned).length;
- const open=prop.proposals.filter(p=>p.status==='open').length;
- return title('Comunità','Scambia competenze, porta un’idea e partecipa alle decisioni dello spazio.')+
- section('Partecipa alla vita dello spazio',grid([
-  card('<span class="eyebrow">DECIDERE INSIEME</span><h3>Assemblea e decisioni</h3><p>Il prossimo incontro, l’ordine del giorno e le decisioni prese insieme.</p>'+link('Vai all’assemblea','assemblea')),
-  card(`<span class="eyebrow">LE IDEE DEL GRUPPO</span><h3>Proposte e consultazioni</h3><p>${open} proposte aperte. Proponi un’attività o indica le idee che ti interessano.</p>${link('Proponi e vota','proposte')}`)
- ],'two'))+
- section('Scambi e ricompense',`<div class="support-links"><a href="#banca">Banca del tempo: offri o chiedi un’ora →</a><a href="#mercato">Il mercato →</a><a href="#putia">A Putìa · ${tumazzi(S.totals.cheese)} →</a></div>`)+
- section('Il mio percorso',`<div class="support-links"><a href="#trofei">Trofei · ${got}/${tr.trophies.length} →</a><a href="#presenze">Le mie statistiche →</a></div>`);
+ const [proposals,assembly,trophies]=await Promise.all([
+  api('/proposals').catch(()=>null),api('/calendar/assembly').catch(()=>null),api('/trophies').catch(()=>null)
+ ]);
+ const open=proposals?.proposals.filter(p=>p.status==='open').length;
+ const proposalCount=open===undefined?'':open===0?'Nessuna proposta aperta':open===1?'1 proposta aperta':`${open} proposte aperte`;
+ const meeting=assembly?.meeting;
+ const upcoming=meeting?.startsAt>Date.now()/1000;
+ const earned=trophies?.trophies.filter(t=>t.earned).length;
+ return `<div class="community-page">
+  <header><h1>Comunità</h1></header>
+  <section class="community-card" aria-labelledby="community-proposals">
+   <h2 id="community-proposals">Idee e proposte</h2>
+   ${proposalCount?`<p><strong>${proposalCount}</strong></p>`:''}
+   <p>Proponi un’idea per lo spazio o vota quelle dei soci.</p>
+   <a class="btn" href="#proposte">Apri le proposte</a>
+  </section>
+  <section class="community-card" aria-labelledby="community-assembly">
+   <h2 id="community-assembly">Assemblea e decisioni</h2>
+   ${upcoming?`<p>${activityDate(meeting.startsAt)}</p><p>${esc(meeting.location)}</p>`:
+    `<p>${assembly?'Nessun incontro in programma.':'La data del prossimo incontro non è disponibile.'}</p>`}
+   <a class="community-link" href="#assemblea">Vedi l’assemblea <span aria-hidden="true">→</span></a>
+  </section>
+  <section class="community-card community-exchanges" aria-labelledby="community-exchanges">
+   <h2 id="community-exchanges">Scambi e ricompense</h2>
+   <ul role="list">
+    <li><a class="community-link" href="#banca">Banca del tempo <span aria-hidden="true">→</span></a></li>
+    <li><a class="community-link" href="#putia">A Putìa · ${tumazzi(S.totals.cheese)} <span aria-hidden="true">→</span></a></li>
+   </ul>
+  </section>
+  <details class="community-card community-more disclosure">
+   <summary>Altro</summary>
+   <h2>Il mio percorso</h2>
+   <ul role="list">
+    <li><a class="community-link" href="#trofei">Trofei${trophies?` · ${earned}/${trophies.trophies.length}`:''} <span aria-hidden="true">→</span></a></li>
+    <li><a class="community-link" href="#presenze">Le mie statistiche <span aria-hidden="true">→</span></a></li>
+   </ul>
+  </details>
+ </div>`;
 }
 const trophyHeadingId=id=>`trophy-${encodeURIComponent(id)}`;
 const teamTrophyId=questId=>`squadra-${questId}`;
@@ -190,10 +215,6 @@ async function trofei(){
  const got=trophies.filter(t=>t.earned).length;
  return title('Trofei',`${got} su ${trophies.length} conquistati. Arrivano da soli quando i dati verificati raggiungono la soglia, e li trovi qui nella webapp.`)+
  `<div class="row">${link('Le mie statistiche','presenze')}</div>`+await teamTrophies()+(S.trophies=trophies,groups.map(g=>section(g,grid(trophies.filter(t=>t.group===g).map(t=>card(`<div class="${t.earned?'':'locked'}">${trophyArt(t)}</div><h3 id="${trophyHeadingId(t.id)}" tabindex="-1">${esc(t.name)}</h3><p>${esc(t.desc)}</p>${t.earned?`<p>${badge('Ottenuto')} <span class="muted">${dayLong(t.awardedAt)}</span></p>`:`<p>${badge('Bloccato')}</p><progress value="${t.count}" max="${t.target}" aria-label="Progresso: ${esc(t.name)}"></progress><p class="muted">${t.count} / ${t.target}</p>`}${btn(t.earned?'Apri il trofeo':'Come si sblocca','trophy',t.id,{secondary:true})}${t.earned?btn('Condividi trofeo','share-trophy',t.id):''}`,t.earned?'green':'')),'three'))).join(''));
-}
-function mercato(){
- if(!S.me)return needLogin();
- return title('Il mercato','Oggetti da usare e riusare, tempo e competenze da mettere in comune.')+section('Scegli dove andare',grid([card(`${art('bag')}<h3>A Putìa</h3><p>Scopri le ricompense e scegli come usare i tuoi Tumazzi.</p>${link('Apri la Putìa','putia')}`),timeBankCard()],'two'));
 }
 async function putia(){
  if(!S.me)return needLogin();

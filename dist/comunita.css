@@ -1,0 +1,51 @@
+.community-page {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 41rem;
+  margin-inline: auto;
+  color: var(--ds-text);
+  font-size: var(--ds-control-font);
+}
+
+.cozy-theme .community-page :is(h1, h2) {
+  margin: 0;
+  color: var(--ds-text);
+  font-family: var(--font-body);
+  line-height: 1.15;
+}
+.community-page p { margin: 0; overflow-wrap: anywhere; }
+.community-card {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid var(--ds-border);
+  border-radius: 8px;
+  background: var(--ds-surface);
+}
+.community-card time { font-weight: 750; }
+.community-card > .btn { margin-block-start: 4px; }
+.community-link, .community-more > summary {
+  min-block-size: var(--ds-target);
+  font-size: inherit;
+}
+.cozy-theme main .community-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .75rem;
+  color: var(--ds-text);
+  font-weight: 700;
+  text-underline-offset: .15em;
+}
+.community-link:focus-visible {
+  outline: 3px solid var(--ds-focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ds-focus-gap);
+}
+.community-more { display: block; padding-block: 0; }
+.community-more > summary { align-content: center; }
+.cozy-theme .community-more > h2 { margin-block-start: 12px; font-size: 1.125rem; }
+.community-more ul { margin: 4px 0 12px; padding: 0; list-style: none; }
+.community-more li + li { border-top: 1px solid var(--ds-border); }
+.community-more .community-link { justify-content: space-between; inline-size: 100%; }

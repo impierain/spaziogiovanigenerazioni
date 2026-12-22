@@ -53,7 +53,7 @@ window.CCAJoy=(()=>{
  }
  function rail(){
   document.querySelector('#journey-bar')?.remove();
-  const eligible=S.me&&state&&!memberTaskRoute()&&!['profilo','tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
+  const eligible=S.me&&state&&!memberTaskRoute()&&!['profilo','comunita','tv','cartello','ingresso','imposta-password'].includes(location.hash.slice(1).split('/')[0]);
   document.body.classList.toggle('has-journey',!!eligible);if(!eligible)return;
   const o=state.onboarding,l=level(S.totals.xp),onboarding=o.done<o.total,pct=onboarding?o.done/o.total*100:l.top?100:l.progress/l.range*100,next=o.steps.find(s=>!s[1]);
   const el=document.createElement('a');el.id='journey-bar';el.className='journey-bar';el.href='#'+(onboarding?'profilo': 'trofei');
@@ -66,6 +66,7 @@ window.CCAJoy=(()=>{
   return `<section class="member-weekly" aria-labelledby="member-weekly-title">
    <div class="member-weekly-heading">${pixelIcon(torch,w?.active?'weekly-torch is-lit':'weekly-torch is-unlit')}<h2 id="member-weekly-title">Fiamma della settimana</h2></div>
    ${w?`<p><strong>${w.active?'Accesa':'Da accendere'}</strong> · ${w.current} ${w.current===1?'settimana':'settimane'} insieme</p>
+   <progress class="weekly-progress" value="${w.active?1:0}" max="1" aria-label="Contributo della settimana"></progress>
    <details class="disclosure" id="member-weekly-rules"><summary>Come funziona la fiamma</summary>
     <p>Un’attività o un contributo verificato mantiene la fiamma accesa. Il tuo record è di ${w.best} ${w.best===1?'settimana':'settimane'}.</p>
     <p>Puoi ricevere da 5 a 25 XP e da 1 a 5 Tumazzi, una volta a settimana. Se salti una settimana, conservi punti e record.</p>

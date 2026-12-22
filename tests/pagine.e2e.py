@@ -107,8 +107,15 @@ def check_chrome(page, who):
                     const style = getComputedStyle(el);
                     return [style.color, style.backgroundColor, style.borderRadius];
                 }""")
-                assert contrast(fg, bg) >= 4.5 and radius == '6px', (scheme, hovered, fg, bg, radius)
+                assert contrast(fg, bg) >= 4.5 and radius == '12px', (scheme, hovered, fg, bg, radius)
     if who:
+        page.goto(f'{BASE}/#mercato')
+        expect(page.get_by_role('heading', name='Comunità', exact=True)).to_be_visible()
+        assert page.url == f'{BASE}/#comunita'
+        expect(page.locator('.community-exchanges a[href="#banca"]')).to_be_visible()
+        expect(page.locator('.community-exchanges a[href="#putia"]')).to_be_visible()
+        expect(page.locator('a[href="#mercato"]')).to_have_count(0)
+        expect(page.locator('.community-more a[href="#trofei"]')).to_be_hidden()
         page.goto(f'{BASE}/#assemblea')
         page.get_by_role('heading', name='Assemblea e decisioni', exact=True).wait_for()
         assert page.locator('#nav [aria-current="location"]').inner_text() == 'Comunità'
@@ -414,7 +421,7 @@ try:
         sys.exit('wrangler dev non risponde')
 
     # pagina → testo che deve comparire
-    member_pages = {'home': 'Orari della sede', 'calendario': 'Serata giochi', 'missioni': 'Missioni', 'comunita': 'Proposte e consultazioni',
+    member_pages = {'home': 'Orari della sede', 'calendario': 'Serata giochi', 'missioni': 'Missioni', 'comunita': 'Idee e proposte',
                     'profilo': 'Il mio personaggio', 'impostazioni': 'Elimina il mio account', 'notifiche': 'Notifiche', 'privacy': 'privacy', 'guida-notifiche': 'Piero'}
     organizer_pages = {'referenti': 'In sede adesso', 'referenti/soci': 'Soci', 'referenti/attivita': 'Prossima assemblea',
                        'referenti/gioco': 'Da verificare', 'referenti/sede': 'Prima visita', 'impostazioni': 'Tag NFC all’ingresso'}

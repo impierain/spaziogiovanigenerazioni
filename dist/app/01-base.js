@@ -57,7 +57,7 @@ const badge=x=>`<span class="pill">${esc(x)}</span>`;
 const card=(html,color='')=>`<article class="card ${color}">${html}</article>`;
 const grid=(items,size='three')=>`<div class="grid ${size}">${items.join('')}</div>`;
 const section=(name,content,action='',id='')=>`<section><div class="section-head"><h2${id?` id="${id}" tabindex="-1"`:''}>${name}</h2>${action}</div>${content}</section>`;
-const title=(name,desc,eyebrow='CCA SIEMMU')=>`<header class="page-title"><span class="eyebrow">${eyebrow}</span><h1>${name}</h1>${desc?`<p>${desc}</p>`:''}</header>`;
+const title=(name,desc,eyebrow='CCA SIEMMU')=>`<header class="page-title">${eyebrow!=='CCA SIEMMU'?`<span class="eyebrow">${eyebrow}</span>`:''}<h1>${name}</h1>${desc?`<p>${desc}</p>`:''}</header>`;
 const link=(label,href)=>`<a class="btn" href="#${href}">${label} →</a>`;
 const btn=(label,action,id='',{secondary=false,extra=''}={})=>`<button type="button" data-action="${action}" data-id="${esc(id)}" ${extra} class="${secondary?'secondary':''}">${esc(label)}</button>`;
 const field=(name,label,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" ${extra}></label>`;

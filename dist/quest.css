@@ -1,0 +1,334 @@
+/* Missioni e trofei condividono la grammatica visiva di un diario di gioco. */
+body.cozy-theme:not(.tv) :is(.quest-summary, .trophy-collection) {
+  display: grid;
+  gap: 10px;
+  padding: clamp(12px, 2.5vw, 16px);
+  margin: 0;
+  border: 2px solid var(--ds-border);
+  border-radius: var(--festival-radius);
+  background: var(--section-soft);
+}
+.quest-summary p, .trophy-page p { margin: 0; overflow-wrap: anywhere; }
+.quest-level {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.quest-level > div { display: grid; gap: 6px; }
+.quest-level-number {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 12px;
+  border: 2px solid #191919;
+  background: var(--section-color);
+  color: #191919;
+  font: 2rem/1 var(--font-display);
+  box-shadow: 0 2px 0 #191919;
+}
+.quest-summary-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.quest-stat {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 3px 5px;
+  padding: 8px 4px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: 10px;
+  text-align: center;
+}
+.quest-stat .pixel-icon { inline-size: 23px; block-size: 23px; }
+.quest-stat strong { font: 1.65rem/1 var(--font-display); color: var(--festival-accent); }
+.quest-stat span { grid-column: 1 / -1; font-size: 1rem; line-height: 1.2; }
+
+body.cozy-theme:not(.tv) .mission-task-page { gap: 12px; }
+body.cozy-theme:not(.tv) .mission-task-page .presence-focus { padding: 12px; gap: 6px 12px; }
+@media (min-width: 430px) {
+  body.cozy-theme:not(.tv) .mission-task-page .presence-focus {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 52%);
+    grid-template-areas: "title action" "note action";
+    align-items: center;
+  }
+  body.cozy-theme:not(.tv) .mission-task-page .presence-focus.is-inside { grid-template-areas: "title action"; }
+  body.cozy-theme:not(.tv) .mission-task-page .presence-focus :is(h2, div) { grid-area: title; }
+  body.cozy-theme:not(.tv) .mission-task-page .presence-focus h2 { font-size: 1.35rem; }
+  body.cozy-theme:not(.tv) .mission-task-page .presence-focus > p { grid-area: note; }
+  body.cozy-theme:not(.tv) .mission-task-page .presence-focus > button { grid-area: action; inline-size: 100%; }
+}
+
+/* Scheda missione: categoria, stato, prossima azione e ricompensa reale. */
+body.cozy-theme:not(.tv) .quest-task {
+  --quest-icon-fill: var(--color-missions);
+  padding: clamp(12px, 3vw, 18px);
+  gap: 12px;
+  border-inline-start: 1px solid var(--ds-border);
+  border-block-start: 4px solid var(--quest-icon-fill);
+  background: var(--ds-surface);
+}
+body.cozy-theme:not(.tv) .quest-task[data-path="studio"] { --quest-icon-fill: var(--color-calendar); }
+body.cozy-theme:not(.tv) .quest-task[data-path="creativita"] { --quest-icon-fill: var(--color-profile); }
+body.cozy-theme:not(.tv) .quest-task[data-path="socialita"] { --quest-icon-fill: var(--color-community); }
+body.cozy-theme:not(.tv) .quest-task[data-path="cittadinanza"] { --quest-icon-fill: var(--color-discover); }
+body.cozy-theme:not(.tv) .quest-task[data-path="solidarieta"] { --quest-icon-fill: var(--color-member); }
+body.cozy-theme:not(.tv) .quest-task[data-state="running"] { border: 2px solid var(--festival-accent); border-block-start: 5px solid var(--section-color); }
+.quest-task-head {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.quest-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 60px;
+  block-size: 60px;
+  background: var(--quest-icon-fill);
+  border: 1px solid #191919;
+  box-shadow: 0 2px 0 #191919;
+  border-radius: 12px;
+}
+.quest-icon .pixel-icon { inline-size: 44px; block-size: 44px; }
+.quest-task-title { display: grid; justify-items: start; gap: 5px; }
+body.cozy-theme:not(.tv) .quest-task-title h3 { font-size: 1.2rem; font-weight: 800; }
+.quest-task-title .quest-category { color: var(--ds-muted); font-size: 1rem; }
+.quest-task .mission-state { min-block-size: 30px; border: 1px solid color-mix(in srgb, currentColor 50%, transparent); }
+.quest-reward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px;
+  border: 1px solid var(--ds-border);
+  border-radius: 10px;
+  background: var(--section-soft);
+}
+.quest-reward-label { flex-basis: 100%; color: var(--ds-muted); font-size: 1rem; }
+.quest-reward-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: 8px;
+}
+.quest-reward-item .pixel-icon { inline-size: 22px; block-size: 22px; }
+.quest-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.quest-steps li {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+.quest-step-mark {
+  min-block-size: 29px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ds-border);
+  border-radius: 5px;
+  color: var(--ds-text);
+  background: var(--ds-hover);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.quest-steps .is-done .quest-step-mark { color: #192013; background: var(--color-member); border-color: #3a6819; }
+.quest-steps .is-current .quest-step-mark { color: #191919; background: var(--color-missions); border: 2px solid #805100; }
+.quest-steps .is-current { color: var(--festival-accent); }
+.quest-task > .disclosure { border-block-start: 1px solid var(--ds-border); }
+.quest-task .mission-task-actions > button { inline-size: 100%; }
+
+/* Collezione: slot compatti, illustrazioni grandi e progresso di sblocco. */
+.trophy-page, .trophy-group, .trophy-category { display: grid; gap: 12px; min-inline-size: 0; }
+body.cozy-theme:not(.tv) .trophy-page section { margin: 0; }
+.trophy-page { font-size: var(--ds-control-font); color: var(--ds-text); }
+body.cozy-theme:not(.tv) .trophy-page :is(h2,h3,h4) { margin: 0; overflow-wrap: anywhere; }
+body.cozy-theme:not(.tv) .trophy-page h3 { font: 750 1.15rem/1.2 var(--font-body); }
+.trophy-collection-heading { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 14px; }
+.trophy-collection-heading > img {
+  background: var(--section-color);
+  border: 2px solid #191919;
+  border-radius: 12px;
+  padding: 8px;
+  inline-size: 64px;
+  block-size: 64px;
+  image-rendering: pixelated;
+  box-shadow: 0 2px 0 #191919;
+}
+.trophy-total { color: var(--festival-accent); font: clamp(2.2rem, 6vw, 3rem)/1.2 var(--font-display); }
+.trophy-total span { font-size: .64em; }
+body.cozy-theme:not(.tv) main .trophy-next {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  min-block-size: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  text-decoration: none;
+}
+.trophy-next strong { text-decoration: underline; text-underline-offset: .15em; }
+.trophy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.trophy-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 10px;
+  border: 1px solid var(--ds-border);
+  border-radius: 14px;
+  background: var(--ds-surface);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ds-border) 28%, transparent);
+}
+.trophy-portrait {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-block-size: 108px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ds-border);
+  isolation: isolate;
+  background: var(--ds-hover);
+  overflow: hidden;
+}
+.trophy-earned .trophy-portrait {
+  background-color: var(--color-missions);
+  background-image: linear-gradient(90deg, #1919190d 1px, transparent 1px), linear-gradient(#1919190d 1px, transparent 1px);
+  background-size: 12px 12px;
+  border-color: #191919;
+}
+body.cozy-theme:not(.tv) .trophy-portrait :is(.cozy-trophy, img) {
+  display: block;
+  inline-size: min(100%, 94px);
+  block-size: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.trophy-locked .trophy-portrait img { filter: grayscale(.85); opacity: .8; }
+.trophy-corner {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1px solid #191919;
+  border-radius: 5px;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.trophy-earned .trophy-corner { background: var(--color-member); color: #191919; }
+body.cozy-theme:not(.tv) .trophy-tile :is(h3,h4) { font: 800 1.12rem/1.2 var(--font-body); }
+.trophy-tile :is(h3,h4):focus { outline: 3px solid var(--ds-focus); outline-offset: 3px; }
+.trophy-state {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px 8px;
+  font-size: 1rem;
+  line-height: 1.2;
+  font-weight: 750;
+  border: 1px solid var(--ds-border);
+  border-radius: 7px;
+  color: var(--ds-text);
+  background: var(--ds-hover);
+}
+.trophy-state.is-earned { background: #d3efb4; color: #263d17; border-color: #52732c; }
+.trophy-date { color: var(--ds-muted); font-size: 1rem; }
+.trophy-meter { display: grid; gap: 5px; }
+.trophy-meter span { font-weight: 700; }
+body.cozy-theme:not(.tv) .trophy-tile button { position: static; margin-block-start: auto; inline-size: 100%; min-block-size: 44px; }
+.trophy-tile button::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+.trophy-tile:has(button:focus-visible) { outline: 3px solid var(--ds-focus); outline-offset: 3px; }
+.trophy-tile:has(button:hover) { border-color: var(--festival-accent); }
+.trophy-team-empty, .trophy-empty {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--festival-radius);
+  padding: 8px 14px;
+}
+.trophy-team-empty summary { min-block-size: 44px; align-content: center; }
+.trophy-empty { padding-block: 14px; }
+.trophy-stats-link { display: inline-flex; gap: 10px; align-items: center; min-block-size: 44px; justify-self: start; font-weight: 700; }
+
+/* Pannello di dettaglio: condizioni di sblocco o condivisione del premio. */
+body.cozy-theme:not(.tv) .trophy-dialog {
+  max-inline-size: min(92vw, 430px);
+  inline-size: 100%;
+  max-block-size: 90dvh;
+  padding: 14px;
+  border: 2px solid var(--ds-border);
+  border-radius: 18px;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  overflow: auto;
+}
+.trophy-dialog::backdrop { background: #000a; }
+.trophy-dialog-content { display: grid; gap: 12px; }
+.trophy-dialog-content :is(h2,p,form) { margin: 0; }
+.trophy-dialog-hero {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px;
+  background: var(--ds-hover);
+  border-radius: 12px;
+  border: 1px solid var(--ds-border);
+}
+.trophy-dialog-hero.is-earned { background: var(--color-missions); color: #191919; border: 2px solid #191919; }
+.trophy-dialog-hero .trophy-art { inline-size: 142px; }
+body.cozy-theme:not(.tv) .trophy-dialog-hero :is(img,.cozy-trophy) { inline-size: 100%; block-size: auto; image-rendering: pixelated; }
+.trophy-dialog-hero.is-locked img { filter: grayscale(.75); }
+.trophy-dialog-hero .trophy-state { justify-self: center; }
+.trophy-dialog-content button { inline-size: 100%; }
+.trophy-dialog-meter { display: grid; gap: 6px; }
+@media (min-width: 480px) {
+  .trophy-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 600px) {
+  .trophy-grid { gap: 14px; }
+  .trophy-tile { padding: 14px; }
+  .trophy-portrait { min-block-size: 136px; }
+  body.cozy-theme:not(.tv) .trophy-portrait :is(.cozy-trophy,img) { inline-size: min(100%, 116px); }
+}
+@media (min-width: 720px) {
+  .trophy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 359px) {
+  .quest-stat { padding-inline: 2px; }
+  .quest-stat span { overflow-wrap: anywhere; }
+  .quest-level { grid-template-columns: 46px minmax(0, 1fr); gap: 8px; }
+  .quest-level-number { inline-size: 46px; block-size: 46px; }
+  .trophy-grid { gap: 8px; }
+  .trophy-tile { padding: 8px; }
+  .trophy-portrait { min-block-size: 94px; padding: 8px; }
+}

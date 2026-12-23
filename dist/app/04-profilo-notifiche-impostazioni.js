@@ -25,12 +25,45 @@ const missionStates={
  completed:'Completata',rejected:'Non convalidata'
 };
 const missionSymbols={ready:'○',running:'▶',waiting:'◷',completed:'✓',rejected:'×'};
-function missionTask({name,state,next='',details='',action=''}){
- return `<li class="mission-task">
-  <div class="mission-task-head"><h3>${esc(name)}</h3><span class="mission-state is-${state}"><span class="mission-state-icon" aria-hidden="true">${missionSymbols[state]}</span><span>${missionStates[state]}</span></span></div>
-  ${next?'<p>'+next+'</p>':''}${details}
+const missionSteps=['In carico','Svolta','Verificata'];
+const missionStage={running:1,waiting:2,completed:3};
+function missionProgress(state){
+ const done=missionStage[state];
+ if(done===undefined)return '';
+ return `<ol class="quest-steps" aria-label="Passi della missione">
+  ${missionSteps.map((label,i)=>`<li class="${i<done?'is-done':i===done?'is-current':'is-next'}" ${i===done?'aria-current="step"':''}>
+   <span class="quest-step-mark" aria-hidden="true">${i<done?'✓':i===done?'•':'○'}</span><span>${label}<span class="sr"> · ${i<done?'Completato':i===done?'Prossimo passo':'Da fare'}</span></span>
+  </li>`).join('')}
+ </ol>`;
+}
+function missionReward(xp,cheese){
+ if(xp===undefined||cheese===undefined)return '';
+ return `<div class="quest-reward" role="group" aria-label="Ricompensa base dopo la verifica"><span class="quest-reward-label">Ricompensa base</span>
+  <span class="quest-reward-item">${pixelIcon(shapes.star)} <strong>${xp} XP</strong></span>
+  <span class="quest-reward-item">${pixelIcon(shapes.cheese)} <strong>${tumazzi(cheese)}</strong></span>
+ </div>`;
+}
+function missionTask({name,state,path,xp,cheese,next='',details='',action=''}){
+ const category=PATHS.find(p=>p[0]===path);
+ const icon=category?shapes[category[2]]:navIcons.missioni;
+ return `<li class="mission-task quest-task" data-state="${state}" data-path="${category?.[0]||'other'}">
+  <div class="mission-task-head quest-task-head">
+   <span class="quest-icon" aria-hidden="true">${pixelIcon(icon)}</span>
+   <div class="quest-task-title"><h3>${esc(name)}</h3>${category?`<p class="quest-category">${esc(category[1])}</p>`:''}
+    <span class="mission-state is-${state}"><span class="mission-state-icon" aria-hidden="true">${missionSymbols[state]}</span><span>${missionStates[state]}</span></span>
+   </div>
+  </div>
+  ${next?'<p>'+next+'</p>':''}${missionProgress(state)}${missionReward(xp,cheese)}${details}
   ${action?`<div class="mission-task-actions">${action}</div>`:''}
  </li>`;
+}
+function missionSummary(active,waiting,available){
+ const stats=[['missioni',active,'In corso'],['clock',waiting,'In verifica'],['star',available,'Disponibili']];
+ const current=level(S.totals.xp);
+ return `<section class="quest-summary" aria-label="Riepilogo missioni">
+  <div class="quest-level"><span class="quest-level-number" aria-hidden="true">${current.number}</span><div><p><strong>Livello ${current.number} · ${esc(current.name)}</strong></p><progress value="${current.top?1:current.progress}" max="${current.range}" aria-label="Progresso del livello"></progress><p>${current.xp} XP · ${current.top?'livello massimo':`${current.left} XP al prossimo livello`}</p></div></div>
+  <div class="quest-summary-grid">${stats.map(([icon,count,label])=>`<div class="quest-stat">${pixelIcon(icon==='missioni'?navIcons.missioni:shapes[icon])}<strong>${count}</strong><span>${label}</span></div>`).join('')}</div>
+ </section>`;
 }
 const missionList=items=>`<ul class="mission-task-list" role="list">${items.join('')}</ul>`;
 const missionResultsText=count=>count===1?'1 missione trovata':`${count} missioni trovate`;
@@ -44,9 +77,8 @@ function availableMissions(){
  choices.sort((a,b)=>Number(interests.includes(b.path))-Number(interests.includes(a.path))||a.name.localeCompare(b.name,'it'));
  const pages=Math.max(1,Math.ceil(choices.length/3));missionPage=Math.min(missionPage,pages-1);
  const items=choices.slice(missionPage*3,missionPage*3+3).map(t=>missionTask({
-  name:t.name,state:'ready',next:esc(t.description||'Svolgi l’attività in sede e chiedi la verifica.'),
-  details:`<details class="disclosure"><summary>Percorso e ricompensa</summary>${art(pathInfo(t.path)[2])}
-   <p>${esc(pathInfo(t.path)[1])} · ${t.xp} XP · ${tumazzi(t.cheese)} dopo la verifica</p></details>`,
+  name:t.name,state:'ready',path:t.path,xp:t.xp,cheese:t.cheese,next:esc(t.description||'Svolgi l’attività in sede e chiedi la verifica.'),
+  details:`<details class="disclosure"><summary>Percorso e ricompensa</summary><p>${esc(pathInfo(t.path)[1])}. I premi arrivano dopo la verifica, nel rispetto dei limiti settimanali.</p></details>`,
   action:btn('Prendi in carico','assignment-take',t.id)
  }));
  const content=items.length?missionList(items):query||missionCategory!=='recommended'?
@@ -70,27 +102,29 @@ async function missioni(){
  missionCatalog=types.types.filter(t=>t.active&&!busy.has(t.id));
  const catalog=availableMissions();
  const doing=progress.map(j=>missionTask({
-  name:j.name,state:'running',next:pres?.inside?'Quando hai finito, invia la missione al referente.':'Fai il check-in in sede prima di inviare la missione.',
+  name:j.name,state:'running',path:j.path,xp:j.xp,cheese:j.cheese,next:pres?.inside?'Quando hai finito, invia la missione al referente.':'Fai il check-in in sede prima di inviare la missione.',
   details:`<details class="disclosure"><summary>Dettagli e nota per il referente</summary>
    ${j.description?`<p class="mission-task-note">${esc(j.description)}</p>`:''}
-   <p>${j.xp} XP dopo la convalida.</p><label>Nota facoltativa<textarea id="assignment-note-${j.id}" maxlength="500"></textarea></label>
+   <p>I premi arrivano dopo la convalida.</p><label>Nota facoltativa<textarea id="assignment-note-${j.id}" maxlength="500"></textarea></label>
    ${btn('Abbandona missione','assignment-abandon',j.id,{secondary:true})}</details>`,
   action:pres?.inside?btn('Invia per la verifica','assignment-finish',j.id):''
  }));
- const waiting=[...submitted.map(j=>({name:j.name,note:j.note})),...legacy.map(j=>({name:j.choreName,note:j.note}))].map(j=>missionTask({
+ const pathsByType=new Map(types.types.map(t=>[t.id,t.path]));
+ const waiting=[...submitted.map(j=>({name:j.name,note:j.note,path:j.path,xp:j.xp,cheese:j.cheese})),...legacy.map(j=>({name:j.choreName,note:j.note,path:pathsByType.get(j.typeId)}))].map(j=>missionTask({
   ...j,state:'waiting',next:'Il referente deve ancora verificare il lavoro.',
   details:missionNote(j.note)
  }));
  const history=logs.chores.filter(log=>log.status!=='pending').map(log=>{
   const completed=log.status==='verified';
   return missionTask({
-   name:log.choreName,state:completed?'completed':'rejected',
+   name:log.choreName,state:completed?'completed':'rejected',path:pathsByType.get(log.typeId),
    next:completed?`${log.xp} XP e ${tumazzi(log.cheese)} assegnati.`:'Se vuoi riprovarci, chiedi al referente cosa è mancato.',
    details:`<p class="muted">${log.decidedAt?'Valutata il '+dateShort(log.decidedAt):'Inviata il '+dateShort(log.requestedAt)}</p>${missionNote(log.note)}`
   });
  });
- return title('Missioni','Scegli una missione, svolgila in sede e inviala al referente.')+
+ return title('Missioni','Scegli una missione, svolgila in sede e chiedi la verifica.')+
  `<div class="mission-task-page">${presenceCta(pres,true)}
+  ${missionSummary(doing.length,waiting.length,missionCatalog.length)}
   <section class="mission-group" aria-labelledby="mission-running">
    <h2 id="mission-running" tabindex="-1">Missioni in corso</h2>
    ${doing.length?missionList(doing):'<p>Non hai missioni in corso. Puoi sceglierne una dal catalogo.</p>'}

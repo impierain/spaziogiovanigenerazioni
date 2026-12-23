@@ -1,21 +1,24 @@
 /* CCA SIEMMU · 07-azioni.js — parte 7 di 7. I file si caricano in ordine (index.html) e condividono le variabili globali. */
 /* ---- azioni ---- */
-function openTrophy(t){
- let box=document.querySelector('#trophy-box');
- if(!box){box=document.createElement('div');box.id='trophy-box';document.body.append(box);}
+function openTrophy(t,previous=document.activeElement){
+ const box=document.createElement('dialog');
+ box.id='trophy-box';box.className='trophy-dialog';
+ box.setAttribute('aria-labelledby','trophy-dialog-title');
  const left=Math.max(0,t.target-t.count),pct=Math.round(t.count/t.target*100);
- box.className='celebration';box.setAttribute('role','dialog');box.setAttribute('aria-label',`Trofeo: ${t.name}`);
- box.innerHTML=`<div class="celebration-card trophy-card ${t.earned?'trophy-on':'trophy-off'}">${t.earned?'<div class="confetti" aria-hidden="true">'+Array.from({length:14},(_,i)=>`<i style="left:${(i*41)%100}%;background:${['#B30016','#B30016','#bdd9da','#FFD400','#FFD400'][i%5]};animation-delay:${(i%6)*90}ms"></i>`).join('')+'</div>':''}
-  <span class="eyebrow">${esc(t.group.toUpperCase())}</span><div class="trophy-art ${t.earned?'':'locked'}">${trophyArt(t)}</div><h2>${esc(t.name)}</h2>
-  <p>${badge(t.earned?'Ottenuto':'Bloccato')}</p><p>${esc(t.desc)}</p>
-  ${t.earned?`<p class="muted">Conquistato il ${dayLong(t.awardedAt)}. Bravə!</p>`:`<progress value="${t.count}" max="${t.target}" aria-label="Progresso"></progress><p><strong>${t.count} / ${t.target}</strong> · ${pct}%</p><p class="muted">${left===1?'Ti manca 1 passo':`Ti mancano ${left} passi`} per sbloccarlo.</p>`}
-  <button type="button" class="btn">Chiudi</button></div>`;
- box.hidden=false;
- const close=()=>{box.hidden=true;document.removeEventListener('keydown',k);};
- const k=e=>{if(e.key==='Escape')close();};
- document.addEventListener('keydown',k);
- box.onclick=e=>{if(e.target===box)close();};
- const b=box.querySelector('button');b.onclick=close;b.focus();
+ box.innerHTML=`<div class="trophy-dialog-content">
+  <div class="trophy-dialog-hero ${t.earned?'is-earned':'is-locked'}"><p>${esc(t.group)}</p><div class="trophy-art" aria-hidden="true">${trophyArt(t)}</div><span class="trophy-state ${t.earned?'is-earned':'is-locked'}">${t.earned?'Ottenuto':'Bloccato'}</span></div>
+  <h2 id="trophy-dialog-title">${esc(t.name)}</h2><p>${esc(t.desc)}</p>
+  ${t.earned?`<p class="trophy-date">Conquistato il ${dayLong(t.awardedAt)}.</p>`:`<div class="trophy-dialog-meter"><progress value="${t.count}" max="${t.target}" aria-label="Progresso del trofeo"></progress><strong>${t.count} / ${t.target} · ${pct}%</strong></div><p>${left===0?'Hai raggiunto la soglia prevista.':left===1?'Ti manca 1 passo per sbloccarlo.':`Ti mancano ${left} passi per sbloccarlo.`}</p>`}
+  ${t.earned?'<button type="button" class="btn" data-share-trophy>Condividi trofeo</button>':''}
+  <form method="dialog"><button type="submit" class="${t.earned?'secondary':''}">Chiudi</button></form></div>`;
+ box.addEventListener('close',()=>{box.remove();if(previous?.isConnected)previous.focus();},{once:true});
+ box.addEventListener('click',event=>{
+  if(event.target!==box)return;
+  const rect=box.getBoundingClientRect();
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)box.close();
+ });
+ box.querySelector('[data-share-trophy]')?.addEventListener('click',()=>{box.close();actions['share-trophy'](String(t.id));});
+ document.body.append(box);box.showModal();
 }
 async function shareCardImage({headline,subtitle,trophy,trophyId}){
  await document.fonts.ready;
@@ -183,7 +186,7 @@ const actions={
  async 'activity-notify'(id){let msg='';if(await run(async()=>{const d=await api('/activities/manage/'+encodeURIComponent(id)+'/notify',{method:'POST',body:{}});msg=`Avviso inviato a ${d.members} soci (${d.pushed} sul telefono).`;},null,{rerender:false}))say(msg);},
  async 'assembly-clear'(){await run(()=>api('/assembly/meeting',{method:'PUT',body:{clear:true}}),'Convocazione rimossa.');},
  reload:()=>render(),
- trophy(id){const t=(S.trophies||[]).find(x=>x.id===id);if(t)openTrophy(t);},
+ trophy(id,button){const t=(S.trophies||[]).find(x=>x.id===id);if(t)openTrophy(t,button);},
  theme(){setThemeMode(night?'day':'night');render();},
  tvzoom(id){const z=tvZoom(tvZoom(pref.get('tvzoom',1))+(id==='up'?.05:-.05));pref.set('tvzoom',z.toFixed(2));const el=document.querySelector('.tv-screen');if(el)el.style.setProperty('--tvz',z);},
  async checkin(_id,control){

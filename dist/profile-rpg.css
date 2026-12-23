@@ -1,0 +1,256 @@
+/* Scheda personaggio: ritratto, rango, risorse e livello. */
+body.cozy-theme:not(.tv) .profile-page .profile-overview { gap: 12px; }
+.rpg-character {
+  display: grid;
+  grid-template-columns: minmax(0, clamp(112px, 33vw, 190px)) minmax(0, 1fr);
+  gap: clamp(8px, 3vw, 18px);
+  padding: clamp(9px, 2.5vw, 14px);
+  border: 1px solid var(--ds-border);
+  border-radius: 12px;
+  background: var(--section-soft);
+  align-items: start;
+}
+.rpg-portrait {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 8px;
+  border: 2px solid #191919;
+  border-radius: 12px;
+  background-color: var(--section-color);
+  background-image: linear-gradient(90deg, #1919190d 1px, transparent 1px), linear-gradient(#1919190d 1px, transparent 1px);
+  background-size: 12px 12px;
+  box-shadow: 0 3px 0 #191919;
+}
+.rpg-portrait-art { display: grid; place-items: center; padding: 8px; min-inline-size: 0; aspect-ratio: 1; }
+body.cozy-theme:not(.tv) .profile-overview .rpg-portrait-art .avatar {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  image-rendering: pixelated;
+}
+.rpg-level-badge {
+  display: block;
+  padding: 5px 4px;
+  background: #191919;
+  color: #fffdf8;
+  border: 1px solid #191919;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.rpg-character-info { min-inline-size: 0; display: grid; gap: 7px; }
+body.cozy-theme:not(.tv) .rpg-character-info .rpg-character-name {
+  margin: 0;
+  font: clamp(1.45rem, 5vw, 2.25rem)/1.12 var(--font-display);
+  color: var(--ds-text);
+  overflow-wrap: anywhere;
+}
+.rpg-rank {
+  margin: 0;
+  border: 1px solid #191919;
+  background: var(--section-color);
+  color: #191919;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-weight: 750;
+  justify-self: start;
+}
+.rpg-resources { display: grid; gap: 6px; }
+.rpg-resource {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--ds-border);
+  border-radius: 8px;
+  background: var(--ds-surface);
+  line-height: 1.2;
+}
+.rpg-resource .pixel-icon { inline-size: 28px; block-size: 28px; }
+.rpg-resource > span { display: grid; min-inline-size: 0; }
+.rpg-resource strong { font: clamp(1.3rem, 4vw, 1.8rem)/1.12 var(--font-display); color: var(--festival-accent); overflow-wrap: anywhere; }
+.rpg-resource > span > span { font-size: 1rem; color: var(--ds-muted); overflow-wrap: anywhere; }
+.rpg-level-progress {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ds-border);
+  background: var(--ds-surface);
+}
+.rpg-level-progress p { margin: 0; }
+.rpg-level-progress p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.rpg-level-progress p:first-child span { color: var(--ds-muted); font-weight: 700; }
+body.cozy-theme:not(.tv) .rpg-level-progress progress { block-size: 20px; }
+body.cozy-theme:not(.tv) main .profile-trophy {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  border: 1px solid var(--ds-border);
+  padding: 9px;
+  background: var(--section-soft);
+}
+.rpg-trophy-art {
+  display: grid;
+  place-items: center;
+  padding: 5px;
+  background-color: var(--color-missions);
+  background-image: linear-gradient(90deg, #1919190d 1px, transparent 1px), linear-gradient(#1919190d 1px, transparent 1px);
+  background-size: 10px 10px;
+  border: 1px solid #191919;
+  border-radius: 9px;
+}
+body.cozy-theme:not(.tv) main .profile-trophy .rpg-trophy-art :is(svg,img) { padding: 0; background: none; inline-size: 62px; block-size: 62px; }
+.profile-trophy strong { font-size: 1.12rem; }
+.profile-trophy-caption { color: var(--ds-muted); }
+.profile-overview .profile-links { gap: 8px 14px; align-items: center; }
+.profile-overview .profile-links > .btn { flex: 1 1 11rem; }
+.profile-overview .profile-links > .profile-text-link { flex: 1 1 auto; justify-content: center; }
+
+/* Cinque percorsi con i medesimi colori delle rispettive categorie di missione. */
+.rpg-skill-panel, .rpg-skill-path { --skill-color: var(--color-missions); }
+[data-skill="studio"] { --skill-color: var(--color-calendar); }
+[data-skill="creativita"] { --skill-color: var(--color-profile); }
+[data-skill="socialita"] { --skill-color: var(--color-community); }
+[data-skill="cittadinanza"] { --skill-color: var(--color-discover); }
+[data-skill="solidarieta"] { --skill-color: var(--color-member); }
+body.cozy-theme:not(.tv) .rpg-skill-panel { padding-inline: clamp(12px, 3vw, 18px); }
+.rpg-skill-panel > summary {
+  display: grid;
+  gap: 9px;
+  padding-block: 14px;
+  list-style: none;
+  cursor: pointer;
+}
+.rpg-skill-panel > summary::-webkit-details-marker { display: none; }
+.rpg-skill-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: clamp(1.35rem, 4vw, 1.85rem)/1.2 var(--font-display); }
+.rpg-skill-chevron {
+  inline-size: 28px;
+  block-size: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ds-border);
+  border-radius: 7px;
+  font: 800 1.25rem/1 var(--font-body);
+  background: var(--section-soft);
+  flex: none;
+}
+.rpg-skill-panel[open] .rpg-skill-chevron { transform: rotate(180deg); }
+.rpg-skill-total { display: flex; align-items: center; gap: 8px; }
+.rpg-skill-total .pixel-icon { inline-size: 26px; block-size: 26px; }
+.rpg-skill-preview { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.rpg-skill-mini {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 5px 3px;
+  border: 1px solid var(--ds-border);
+  border-radius: 9px;
+  background: var(--ds-surface);
+}
+.rpg-skill-mini-icon, .rpg-skill-icon {
+  display: grid;
+  place-items: center;
+  border: 1px solid #191919;
+  border-radius: 7px;
+  background: var(--skill-color);
+  box-shadow: 0 2px 0 #191919;
+}
+.rpg-skill-mini-icon { inline-size: min(100%, 44px); aspect-ratio: 1; }
+.rpg-skill-mini-icon .pixel-icon { inline-size: 28px; block-size: 28px; max-inline-size: 80%; }
+.rpg-skill-mini strong { font-size: 1rem; line-height: 1.2; }
+.rpg-skill-panel .rpg-skill-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+body.cozy-theme:not(.tv) .rpg-skill-list .rpg-skill-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--ds-border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--skill-color) 20%, var(--ds-surface));
+}
+:root[data-theme="night"] body.cozy-theme:not(.tv) .rpg-skill-list .rpg-skill-row { background: color-mix(in srgb, var(--skill-color) 12%, var(--ds-surface)); }
+.rpg-skill-icon { inline-size: 44px; block-size: 44px; }
+.rpg-skill-icon .pixel-icon { inline-size: 32px; block-size: 32px; }
+.rpg-skill-info { display: grid; gap: 6px; min-inline-size: 0; }
+.rpg-skill-info strong { font-size: 1.08rem; line-height: 1.25; }
+.rpg-skill-info p { margin: 0; }
+.rpg-skill-crowns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+body.cozy-theme:not(.tv) .rpg-crown {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-block-size: 43px;
+  border: 1px solid var(--ds-border);
+  border-radius: 7px;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  padding: 6px 3px;
+  font-size: 1rem;
+  font-weight: 750;
+}
+body.cozy-theme:not(.tv) .rpg-crown > span { color: inherit; }
+.rpg-crown .pixel-icon { inline-size: 24px; block-size: 24px; flex: none; }
+body.cozy-theme:not(.tv) .rpg-crown.is-earned { background: var(--color-missions); color: #191919; border-color: #191919; }
+body.cozy-theme:not(.tv) .rpg-crown.is-next { border: 2px solid var(--festival-accent); background: var(--ds-surface); }
+.rpg-crown.is-locked .pixel-icon { filter: grayscale(1); opacity: .7; }
+body.cozy-theme:not(.tv) .rpg-crown .rpg-crown-check {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 15px;
+  block-size: 15px;
+  border: 1px solid #191919;
+  border-radius: 4px;
+  background: var(--color-member);
+  font-size: .75rem;
+  color: #191919;
+  line-height: 1;
+}
+body.cozy-theme:not(.tv) .rpg-skill-next { color: var(--ds-muted); font-size: 1rem; margin: 0; }
+.rpg-skill-panel > .profile-text-link { margin-block: 6px; }
+
+/* Il percorso completo conserva le missioni suggerite in ogni unità. */
+.rpg-skill-path.skill-path { gap: 14px; }
+.rpg-skill-path.skill-path::before { inset-inline-start: 21px; border-inline-start: 3px solid var(--ds-border); }
+.rpg-skill-path .skill-unit { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; }
+.rpg-skill-path .rpg-skill-icon { position: relative; margin-block-start: 10px; }
+.rpg-skill-path .skill-card { gap: 10px; }
+@media (min-width: 720px) {
+  .rpg-character { padding: 16px; }
+  .rpg-resources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rpg-resource { grid-template-columns: 36px minmax(0, 1fr); }
+  .rpg-resource .pixel-icon { inline-size: 34px; block-size: 34px; }
+  .rpg-skill-panel .rpg-skill-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 359px) {
+  .rpg-character { grid-template-columns: 1fr 1.12fr; }
+  .rpg-portrait { padding: 6px; }
+  .rpg-portrait-art { padding: 6px; }
+  .rpg-resource { grid-template-columns: 22px minmax(0, 1fr); gap: 4px; padding: 5px; }
+  .rpg-resource .pixel-icon { inline-size: 22px; block-size: 22px; }
+  .rpg-skill-preview { gap: 4px; }
+  body.cozy-theme:not(.tv) .rpg-skill-list .rpg-skill-row { grid-template-columns: 36px minmax(0, 1fr); gap: 7px; padding: 9px; }
+  .rpg-skill-row .rpg-skill-icon { inline-size: 36px; block-size: 36px; }
+  .rpg-skill-row .rpg-skill-icon .pixel-icon { inline-size: 27px; block-size: 27px; }
+  .rpg-crown .pixel-icon { inline-size: 20px; block-size: 20px; }
+}

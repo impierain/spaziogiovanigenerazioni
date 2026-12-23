@@ -126,14 +126,27 @@ function monthlyGoal(goal){
 
 const PATHS=[['studio','Studio e conoscenza','book'],['creativita','Creatività e cultura','camera'],['socialita','Socialità e comunità','heart'],['cittadinanza','Cittadinanza e partecipazione','star'],['solidarieta','Solidarietà e cura','plant']];
 const pathInfo=id=>PATHS.find(p=>p[0]===id)||PATHS[4];
+const skillMilestones=[1,3,5];
+function skillProgress(count){
+ const achieved=skillMilestones.filter(target=>count>=target).length;
+ const next=skillMilestones.find(target=>target>count);
+ return {count,achieved,next};
+}
+function skillCrowns(name,progress){
+ return `<div class="rpg-skill-crowns" role="group" aria-label="Corone di ${esc(name)}: ${progress.achieved} su ${skillMilestones.length}">
+  ${skillMilestones.map(target=>{
+   const earned=progress.count>=target, upcoming=target===progress.next;
+   return `<span role="img" class="rpg-crown ${earned?'is-earned':upcoming?'is-next':'is-locked'}" aria-label="${target} ${target===1?'esperienza':'esperienze'}: ${earned?'corona ottenuta':upcoming?'prossima corona':'da ottenere'}">${pixelIcon(shapes.crown)}<span>${target}</span>${earned?'<span class="rpg-crown-check" aria-hidden="true">✓</span>':''}</span>`;
+  }).join('')}
+ </div>`;
+}
+const skillNext=progress=>progress.next?`${progress.next-progress.count} ${progress.next-progress.count===1?'esperienza':'esperienze'} alla prossima corona`:'Tutte le corone ottenute';
 function skillPath(counts,types){
- const milestones=[1,3,5];
- return section('Percorso delle competenze',`<p class="section-intro">Ogni unità ha tre corone, a 1, 3 e 5 esperienze verificate.</p>
- <ol class="skill-path">${PATHS.map(([id,name,icon],index)=>{
-  const n=counts[id]||0,next=milestones.find(x=>x>n);
-  const crowns=milestones.map(x=>`<li class="skill-crown ${n>=x?'earned':x===next?'next':''}">${pixelIcon(shapes.crown)}<span>${x} <small>${n>=x?'Ottenuta':x===next?'Prossima':'Da ottenere'}</small></span></li>`).join('');
+ return section('Percorso delle competenze',`<p class="section-intro">Ogni competenza ha tre corone, a ${skillMilestones.join(', ')} esperienze verificate.</p>
+ <ol class="skill-path rpg-skill-path">${PATHS.map(([id,name,icon])=>{
+  const progress=skillProgress(counts[id]||0);
   const linked=types.filter(t=>t.path===id);
-  return `<li class="skill-unit">${pixelIcon(shapes[icon],'skill-marker')}${card(`<span class="eyebrow">UNITÀ ${index+1}</span><h3>${esc(name)}</h3><p><strong>${n} ${n===1?'esperienza verificata':'esperienze verificate'}</strong> · ${next?`Ne ${next-n===1?'manca 1':'mancano '+(next-n)} alla prossima corona`:'Tutte le corone ottenute'}</p><ol class="skill-crowns" aria-label="Corone di ${esc(name)}">${crowns}</ol>
+  return `<li class="skill-unit" data-skill="${id}"><span class="rpg-skill-icon" aria-hidden="true">${pixelIcon(shapes[icon])}</span>${card(`<h3>${esc(name)}</h3><p><strong>${progress.count} ${progress.count===1?'esperienza verificata':'esperienze verificate'}</strong></p>${skillCrowns(name,progress)}<p class="rpg-skill-next">${skillNext(progress)}</p>
   ${id==='socialita'?'<p class="muted">Contano anche le presenze verificate alle attività.</p>':''}
   ${linked.length?`<details class="disclosure"><summary>Missioni dell’unità</summary><ul>${linked.map(t=>`<li>${esc(t.name)}</li>`).join('')}</ul>${link('Vai alle missioni','missioni')}</details>`:''}`,'skill-card')}</li>`;
  }).join('')}</ol>`,'','skill-path-title');

@@ -302,10 +302,24 @@ function profileTrophies(personal,badges){
  const team=badges.map(b=>({id:teamTrophyId(b.quest_id),name:b.name,awardedAt:b.awarded_at,team:true}));
  const latest=[...own,...team].reduce((last,t)=>!last||t.awardedAt>last.awardedAt?t:last,null);
  return latest?`<a class="profile-trophy" href="#trofei/${encodeURIComponent(latest.id)}">
-  <span aria-hidden="true">${latest.team?pixelIcon(shapes.star):trophyArt(latest)}</span>
+  <span class="rpg-trophy-art" aria-hidden="true">${latest.team?pixelIcon(shapes.star):trophyArt(latest)}</span>
   <span><span class="profile-trophy-caption">Ultimo trofeo ottenuto</span><strong>${esc(latest.name)}</strong></span>
   <span aria-hidden="true">→</span>
- </a>`:'<a class="profile-text-link" href="#trofei">I miei trofei <span aria-hidden="true">→</span></a>';
+ </a>`:`<a class="profile-trophy" href="#trofei"><span class="rpg-trophy-art" aria-hidden="true">${pixelIcon(shapes.crown)}</span><span><span class="profile-trophy-caption">Collezione</span><strong>I miei trofei</strong></span><span aria-hidden="true">→</span></a>`;
+}
+function profileSkills(progress){
+ if(!progress)return `<details class="disclosure profile-panel"><summary>Percorso delle competenze</summary><p>Il riepilogo delle competenze non è disponibile al momento.</p><a class="profile-text-link" href="#presenze/competenze">Vedi il percorso completo <span aria-hidden="true">→</span></a></details>`;
+ const skills=PATHS.map(([id,name,icon])=>({id,name,icon,progress:skillProgress(progress.counts[id]||0)}));
+ const earned=skills.reduce((total,skill)=>total+skill.progress.achieved,0), max=skills.length*skillMilestones.length;
+ return `<details class="disclosure profile-panel rpg-skill-panel">
+  <summary aria-label="Percorso delle competenze, ${earned} corone su ${max}">
+   <span class="rpg-skill-summary-heading"><span>Percorso delle competenze</span><span class="rpg-skill-chevron" aria-hidden="true">⌄</span></span>
+   <span class="rpg-skill-total">${pixelIcon(shapes.crown)} <strong>${earned} / ${max} corone</strong></span>
+   <span class="rpg-skill-preview" aria-hidden="true">${skills.map(({id,icon,progress})=>`<span class="rpg-skill-mini" data-skill="${id}"><span class="rpg-skill-mini-icon">${pixelIcon(shapes[icon])}</span><strong>${progress.achieved}/${skillMilestones.length}</strong></span>`).join('')}</span>
+  </summary>
+  <ul class="profile-skills rpg-skill-list" role="list">${skills.map(({id,name,icon,progress})=>`<li class="rpg-skill-row" data-skill="${id}"><span class="rpg-skill-icon" aria-hidden="true">${pixelIcon(shapes[icon])}</span><div class="rpg-skill-info"><strong>${esc(name)}</strong><p>${progress.count} ${progress.count===1?'esperienza verificata':'esperienze verificate'}</p>${skillCrowns(name,progress)}<p class="rpg-skill-next">${skillNext(progress)}</p></div></li>`).join('')}</ul>
+  <a class="profile-text-link" href="#presenze/competenze">Vedi il percorso completo <span aria-hidden="true">→</span></a>
+ </details>`;
 }
 async function profilo(diaryOpen=false){
  if(!S.me)return needLogin();
@@ -314,31 +328,23 @@ async function profilo(diaryOpen=false){
  ]);
  const mine=S.me.interests||[];
  const interestsForm=`<p class="muted">Scegli cosa ti piace: ti consigliamo missioni e attività.</p><fieldset><legend>Percorsi</legend>${PATHS.map(([id,name])=>`<label><input type="checkbox" name="interest" value="${id}" ${mine.includes(id)?'checked':''}> ${esc(name)}</label>`).join('')}</fieldset>`;
- const skills=progress?`<ul class="profile-skills" role="list">${PATHS.map(([id,name])=>{
-  const count=progress.counts[id]||0;
-  return `<li><strong>${esc(name)}</strong><span>${count} ${count===1?'esperienza verificata':'esperienze verificate'}</span></li>`;
- }).join('')}</ul>`:'<p>Il riepilogo delle competenze non è disponibile al momento.</p>';
  return `<div class="profile-page"><header><h1>Profilo</h1></header>
   <section class="profile-panel profile-overview" aria-labelledby="profile-character">
    <h2 id="profile-character">Il mio personaggio</h2>
    ${profileChip({compact:true})}
-   <div class="stat-figure">${pixelIcon(cheese)}<strong>${tumazzi(S.totals.cheese)}</strong></div>
    ${profileTrophies(trophies?.trophies??[],adventures?.badges??[])}
    <div class="profile-links">
+    <a class="btn" href="#impostazioni/avatar">Modifica personaggio</a>
     <a class="profile-text-link" href="#presenze">Le mie statistiche <span aria-hidden="true">→</span></a>
-    <a class="profile-text-link" href="#impostazioni/avatar">Modifica personaggio <span aria-hidden="true">→</span></a>
    </div>
    <details class="disclosure profile-sharing"><summary>Condividi il tuo percorso</summary>
     ${btn('Crea la mia card ↗','share-progress','',{extra:'aria-label="Crea e condividi la mia card dei progressi"'})}
     <p class="muted">Crea una card chibi con il tuo avatar, il livello e gli XP. Nome ed email restano privati.</p>
    </details>
   </section>
+  ${profileSkills(progress)}
   <details class="disclosure profile-panel" id="learning-journal"${diaryOpen?' open':''}>
    <summary id="learning-journal-title">Diario di apprendimento Youthpass</summary>${journal}
-  </details>
-  <details class="disclosure profile-panel">
-   <summary>Percorso delle competenze</summary>${skills}
-   <a class="profile-text-link" href="#presenze/competenze">Vedi il percorso completo <span aria-hidden="true">→</span></a>
   </details>
   <details class="disclosure profile-panel">
    <summary>I miei interessi</summary>${form('interests',interestsForm,'Salva interessi',{cls:'plain'})}

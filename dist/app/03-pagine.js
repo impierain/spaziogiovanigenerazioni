@@ -111,7 +111,13 @@ async function teamPanel(staff=false){
 }
 async function teamTrophies(){
  const {badges}=await api('/team-quests');
- return section('Trofei di squadra',badges.length?grid(badges.map(b=>card(`${art('star')}<h3 id="${trophyHeadingId(teamTrophyId(b.quest_id))}" tabindex="-1">${esc(b.name)}</h3><p>Conquistato con la tua squadra, dopo la verifica del referente.</p><p class="muted">${dayLong(b.awarded_at)}</p>`)),'two'):card('<p>I trofei delle imprese completate compariranno qui.</p>'));
+ if(!badges.length)return `<details class="trophy-team-empty disclosure"><summary>Trofei di squadra</summary><p>I trofei delle imprese completate compariranno qui.</p></details>`;
+ return `<section class="trophy-group" aria-labelledby="team-trophies-title"><h2 id="team-trophies-title">Trofei di squadra</h2>
+  <div class="trophy-grid">${badges.map(b=>`<article class="trophy-tile trophy-earned trophy-team">
+   <div class="trophy-portrait" aria-hidden="true"><img src="art/icone/star.svg" width="88" height="88" alt=""><span class="trophy-corner">✓</span></div>
+   <h3 id="${trophyHeadingId(teamTrophyId(b.quest_id))}" tabindex="-1">${esc(b.name)}</h3><span class="trophy-state is-earned">Ottenuto in squadra</span>
+   <p class="trophy-date">${dayLong(b.awarded_at)}</p><p>Impresa verificata dal referente.</p>
+  </article>`).join('')}</div></section>`;
 }
 let loggedAppDay='';
 async function recordAppDay(){

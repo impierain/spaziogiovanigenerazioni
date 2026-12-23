@@ -208,13 +208,43 @@ async function comunita(){
 }
 const trophyHeadingId=id=>`trophy-${encodeURIComponent(id)}`;
 const teamTrophyId=questId=>`squadra-${questId}`;
+function trophyTile(t,heading='h3'){
+ const earned=t.earned;
+ const state=earned?'Ottenuto':'Bloccato';
+ return `<article class="trophy-tile ${earned?'trophy-earned':'trophy-locked'}">
+  <div class="trophy-portrait" aria-hidden="true">${trophyArt(t)}<span class="trophy-corner">${earned?'✓':'◇'}</span></div>
+  <${heading} id="${trophyHeadingId(t.id)}" tabindex="-1">${esc(t.name)}</${heading}>
+  <span class="trophy-state ${earned?'is-earned':'is-locked'}">${state}</span>
+  ${earned?`<p class="trophy-date">${dayLong(t.awardedAt)}</p>`:`<div class="trophy-meter"><progress value="${t.count}" max="${t.target}" aria-label="Progresso: ${esc(t.name)}"></progress><span>${t.count} / ${t.target}</span></div>`}
+  ${btn('Dettagli','trophy',t.id,{secondary:true,extra:`aria-label="${earned?'Apri il trofeo':'Come si sblocca'}: ${esc(t.name)}"`})}
+ </article>`;
+}
 async function trofei(){
  if(!S.me)return needLogin();
  const {trophies}=await api('/trophies');
- const groups=[...new Set(trophies.map(t=>t.group))];
- const got=trophies.filter(t=>t.earned).length;
- return title('Trofei',`${got} su ${trophies.length} conquistati. Arrivano da soli quando i dati verificati raggiungono la soglia, e li trovi qui nella webapp.`)+
- `<div class="row">${link('Le mie statistiche','presenze')}</div>`+await teamTrophies()+(S.trophies=trophies,groups.map(g=>section(g,grid(trophies.filter(t=>t.group===g).map(t=>card(`<div class="${t.earned?'':'locked'}">${trophyArt(t)}</div><h3 id="${trophyHeadingId(t.id)}" tabindex="-1">${esc(t.name)}</h3><p>${esc(t.desc)}</p>${t.earned?`<p>${badge('Ottenuto')} <span class="muted">${dayLong(t.awardedAt)}</span></p>`:`<p>${badge('Bloccato')}</p><progress value="${t.count}" max="${t.target}" aria-label="Progresso: ${esc(t.name)}"></progress><p class="muted">${t.count} / ${t.target}</p>`}${btn(t.earned?'Apri il trofeo':'Come si sblocca','trophy',t.id,{secondary:true})}${t.earned?btn('Condividi trofeo','share-trophy',t.id):''}`,t.earned?'green':'')),'three'))).join(''));
+ S.trophies=trophies;
+ const earned=trophies.filter(t=>t.earned).sort((a,b)=>b.awardedAt-a.awardedAt);
+ const locked=trophies.filter(t=>!t.earned);
+ const groups=[...new Set(locked.map(t=>t.group))];
+ const next=locked.filter(t=>t.count>0&&t.count<t.target).sort((a,b)=>b.count/b.target-a.count/a.target)[0];
+ return title('Trofei','')+
+ `<div class="trophy-page">
+  <section class="trophy-collection" aria-labelledby="trophy-collection-title">
+   <div class="trophy-collection-heading"><img src="art/icone/crown.svg" width="64" height="64" alt=""><div><h2 id="trophy-collection-title">La tua collezione</h2><p><strong class="trophy-total">${earned.length}<span> / ${trophies.length}</span></strong> trofei personali</p></div></div>
+   ${trophies.length?`<progress value="${earned.length}" max="${trophies.length}" aria-label="Trofei personali conquistati"></progress>`:''}
+   ${next?`<a class="trophy-next" href="#trofei/${encodeURIComponent(next.id)}"><img src="art/icone/star.svg" width="30" height="30" alt=""><span>Vicino allo sblocco: <strong>${esc(next.name)}</strong> · ${next.count}/${next.target}</span><span aria-hidden="true">→</span></a>`:''}
+  </section>
+  <section class="trophy-group" aria-labelledby="trophy-earned-title">
+   <h2 id="trophy-earned-title">Conquistati</h2>
+   ${earned.length?`<div class="trophy-grid">${earned.map(t=>trophyTile(t)).join('')}</div>`:'<p class="trophy-empty">I trofei che conquisti compariranno qui.</p>'}
+  </section>
+  ${await teamTrophies()}
+  <section class="trophy-group" aria-labelledby="trophy-locked-title">
+   <h2 id="trophy-locked-title">Da conquistare</h2>
+   ${groups.length?groups.map(g=>`<div class="trophy-category"><h3>${esc(g)}</h3><div class="trophy-grid">${locked.filter(t=>t.group===g).sort((a,b)=>b.count/b.target-a.count/a.target).map(t=>trophyTile(t,'h4')).join('')}</div></div>`).join(''):'<p class="trophy-empty">Hai conquistato tutti i trofei personali!</p>'}
+  </section>
+  <a class="trophy-stats-link" href="#presenze">Le mie statistiche <span aria-hidden="true">→</span></a>
+ </div>`;
 }
 async function putia(){
  if(!S.me)return needLogin();

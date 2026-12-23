@@ -106,7 +106,7 @@ function level(xp){
 }
 function profileChip({compact=false}={}){
  const l=level(S.totals.xp);
- return `<div class="row">${avatar()}<div>${compact?'':`<span class="eyebrow">LIVELLO ${l.number} / ${LEVELS.length}</span>`}<div class="metric">${esc(S.me.pseudonym)}</div><p>Livello ${l.number}: ${esc(l.name)}</p></div></div>${compact?'':'<p class="level-explanation">Il tuo livello cresce con gli XP delle attività: dal Latte alla Gran riserva, come un formaggio che matura.</p>'}<progress value="${l.top?1:l.progress}" max="${l.range}" aria-label="Progresso del livello"></progress><p class="muted"><strong>${l.xp} XP permanenti</strong>${l.top?' · livello massimo':` · ${l.left} XP al livello ${l.number+1}`}</p>`;
+ return `<div class="row${compact?' profile-identity':''}">${avatar()}<div>${compact?'':`<span class="eyebrow">LIVELLO ${l.number} / ${LEVELS.length}</span>`}<div class="metric">${esc(S.me.pseudonym)}</div><p>Livello ${l.number}: ${esc(l.name)}</p></div></div>${compact?'':'<p class="level-explanation">Il tuo livello cresce con gli XP delle attività: dal Latte alla Gran riserva, come un formaggio che matura.</p>'}<progress value="${l.top?1:l.progress}" max="${l.range}" aria-label="Progresso del livello"></progress><p class="muted"><strong>${l.xp} XP permanenti</strong>${l.top?' · livello massimo':` · ${l.left} XP al livello ${l.number+1}`}</p>`;
 }
 const loading=()=>`<p role="status">Stamu arrivannu…</p>`;
 const failCard=e=>card(`<h3>Qualcosa non ha funzionato</h3><p>${esc(e.message)}</p>${btn('Riprova','reload')}`);

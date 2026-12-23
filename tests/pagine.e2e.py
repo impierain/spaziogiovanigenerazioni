@@ -63,7 +63,7 @@ def check_chrome(page, who):
     assert nav.locator('[aria-current="page"]').inner_text() == 'Scopri'
     for scheme in ('light', 'dark'):
         page.emulate_media(color_scheme=scheme, reduced_motion='reduce')
-        for width in (320, 390, 1280):
+        for width in (320, 390, 483, 1280):
             page.set_viewport_size({'width': width, 'height': 844})
             page.goto(f'{BASE}/#home')
             selector = '#member-presence-action' if who else 'main .discover-venue a.btn'
@@ -80,6 +80,8 @@ def check_chrome(page, who):
                 assert min(rect['width'], rect['height']) >= 44, (who, scheme, width, item.inner_text(), rect)
                 assert rect['x'] >= 0 and rect['x'] + rect['width'] <= width + 1
                 assert float(item.evaluate("(el) => parseFloat(getComputedStyle(el).fontSize)")) >= 16
+                if width == 483:
+                    assert item.locator('.nav-label').evaluate("el => el.scrollWidth <= el.clientWidth + 1"), item.inner_text()
                 foreground, background, icon, tile = item.evaluate("""el => {
                     const link = getComputedStyle(el);
                     return [link.color, el.hasAttribute('aria-current') ? link.backgroundColor
@@ -116,6 +118,16 @@ def check_chrome(page, who):
         expect(page.locator('.community-exchanges a[href="#putia"]')).to_be_visible()
         expect(page.locator('a[href="#mercato"]')).to_have_count(0)
         expect(page.locator('.community-more a[href="#trofei"]')).to_be_hidden()
+        if who == 'socio':
+            colors = set()
+            for path, label in [('calendario', 'Calendario'), ('home', 'Area Soci'), ('missioni', 'Missioni'), ('comunita', 'Comunità'), ('profilo', 'Profilo')]:
+                page.goto(f'{BASE}/#{path}')
+                heading = page.get_by_role('heading', name=label, exact=True)
+                expect(heading).to_be_visible()
+                foreground, background = heading.evaluate('''el => [getComputedStyle(el).color, getComputedStyle(el.closest('header')).backgroundColor]''')
+                assert contrast(foreground, background) >= 4.5, (path, foreground, background)
+                colors.add(background)
+            assert len(colors) == 5, colors
         page.goto(f'{BASE}/#assemblea')
         page.get_by_role('heading', name='Assemblea e decisioni', exact=True).wait_for()
         assert page.locator('#nav [aria-current="location"]').inner_text() == 'Comunità'

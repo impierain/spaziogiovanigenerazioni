@@ -192,8 +192,8 @@ async function comunita(){
   <section class="community-card community-exchanges" aria-labelledby="community-exchanges">
    <h2 id="community-exchanges">Scambi e ricompense</h2>
    <ul role="list">
-    <li><a class="community-link" href="#banca">Banca del tempo <span aria-hidden="true">→</span></a></li>
-    <li><a class="community-link" href="#putia">A Putìa · ${tumazzi(S.totals.cheese)} <span aria-hidden="true">→</span></a></li>
+    <li><a class="community-link" href="#banca"><img src="art/icone/clock.svg" alt="" width="40" height="40"><span>Banca del tempo</span><span aria-hidden="true">→</span></a></li>
+    <li><a class="community-link" href="#putia"><img src="art/icone/bag.svg" alt="" width="40" height="40"><span>A Putìa · ${tumazzi(S.totals.cheese)}</span><span aria-hidden="true">→</span></a></li>
    </ul>
   </section>
   <details class="community-card community-more disclosure">

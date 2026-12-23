@@ -194,6 +194,7 @@ async function render(focus=false){
  if(S.me&&!discovery)checkLevelUp();
  document.body.classList.toggle('tv',page==='tv');
  document.body.classList.toggle('discovery',discovery);
+ document.body.dataset.page=page;
  const known=['scopri','comunita','assemblea','trofei','putia','banca','proposte','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita','guida-notifiche'];
  const active=known.includes(page)?page:'';
  renderChrome(active);
@@ -280,7 +281,7 @@ function banner(level,message,{sticky=false}={}){
  const bad=level==='error';
  box.className='banner '+(bad?'banner-error':'banner-ok');
  box.setAttribute('role',bad?'alert':'status');
- box.innerHTML=`<span class="banner-icon" aria-hidden="true">${bad?'✕':'✓'}</span><span class="banner-text">${esc(message)}</span><button type="button" class="banner-close" aria-label="Chiudi avviso">×</button>`;
+ box.innerHTML=`<span class="banner-icon" aria-hidden="true"><img src="art/mu/${bad?'triste':'felice'}.svg" alt="" width="48" height="48"></span><span class="banner-text">${esc(message)}</span><button type="button" class="banner-close" aria-label="Chiudi avviso">×</button>`;
  box.hidden=false;
  box.querySelector('button').onclick=()=>{box.hidden=true;};
  clearTimeout(banner.t);

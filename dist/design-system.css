@@ -35,7 +35,7 @@
 }
 
 /* La stessa azione primaria può essere un pulsante, un invio o un link. */
-body.cozy-theme:not(.tv) :is(button, a.btn):where(:not(
+html body.cozy-theme:not(.tv) :is(button, a.btn):where(:not(
   .secondary, .quiet-actions .btn, .hero .btn + .btn, .tabs .btn,
   .header-controls .btn, #theme-toggle, .world-pin,
   .banner-close, [aria-pressed], [data-action="mission-page"]
@@ -44,7 +44,7 @@ body.cozy-theme:not(.tv) :is(button, a.btn):where(:not(
   min-block-size: var(--ds-primary-height);
   padding: .55rem .85rem;
   border: 2px solid var(--ds-border);
-  border-radius: 6px;
+  border-radius: 12px;
   background: var(--ds-action);
   color: var(--ds-on-action);
   box-shadow: none;
@@ -65,7 +65,7 @@ body.cozy-theme:not(.tv) :is(button, a.btn):where(:not(
   }
 }
 
-body.cozy-theme:not(.tv) button:where(:not(.secondary)):disabled {
+html body.cozy-theme:not(.tv) button:where(:not(.secondary)):disabled {
   background: var(--ds-disabled);
   color: var(--ds-muted);
   border-color: var(--ds-border);
@@ -99,7 +99,7 @@ body.cozy-theme:not(.tv) :is(button, a.btn, input, select, textarea, summary):fo
   gap: 5px;
   padding: 6px 3px;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: 12px;
   background: transparent;
   color: var(--ds-text);
   font-size: var(--ds-control-font);

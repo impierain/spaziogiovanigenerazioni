@@ -175,7 +175,7 @@ setInterval(()=>{if(location.hash!=='#tv'||document.hidden)return;const t=docume
 setInterval(()=>{if(location.hash==='#tv'&&!document.hidden)render();},60000);
 
 /* ---- router ---- */
-const redirects={benvenuto:'accedi',formaggi:'putia',tumazzi:'putia',vasceddi:'missioni',paisi:'home',paese:'scopri',condividi:'profilo'};
+const redirects={benvenuto:'accedi',formaggi:'putia',tumazzi:'putia',vasceddi:'missioni',paisi:'home',paese:'scopri',condividi:'profilo',mercato:'comunita'};
 let renderId=0;
 const routeTrail=[location.hash||'#scopri'];
 let goingBack=false;
@@ -194,7 +194,8 @@ async function render(focus=false){
  if(S.me&&!discovery)checkLevelUp();
  document.body.classList.toggle('tv',page==='tv');
  document.body.classList.toggle('discovery',discovery);
- const known=['scopri','comunita','assemblea','trofei','mercato','putia','banca','proposte','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita','guida-notifiche'];
+ document.body.dataset.page=page;
+ const known=['scopri','comunita','assemblea','trofei','putia','banca','proposte','notifiche','home','calendario','spazio','accedi','missioni','presenze','profilo','referenti','privacy','suggerimenti','notifiche-ok','imposta-password','impostazioni','ancora-in-sede','correggi-uscita','disponibilita','guida-notifiche'];
  const active=known.includes(page)?page:'';
  renderChrome(active);
  await recordAppDay();
@@ -216,7 +217,6 @@ async function render(focus=false){
   else if(page==='comunita')html=await comunita();
   else if(page==='assemblea')html=await assemblea();
   else if(page==='trofei')html=await trofei();
-  else if(page==='mercato')html=mercato();
   else if(page==='putia')html=await putia();
   else if(page==='banca')html=await banca();
   else if(page==='proposte')html=await proposte();
@@ -243,7 +243,7 @@ async function render(focus=false){
   else html=title('Ops','')+failCard(e);
  }
  if(id!==renderId)return;
- main.innerHTML=(!['scopri','home','calendario','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
+ main.innerHTML=(!['scopri','home','calendario','missioni','comunita','spazio','tv','cartello'].includes(page)?'<div class="back-row"><button type="button" class="secondary" data-action="back">← Indietro</button></div>':'')+html;
  updateDateIndicators();
  if(!['tv','cartello'].includes(page))main.insertAdjacentHTML('beforeend',`<footer class="foot site-foot">${document.querySelector('#project-logos').innerHTML}${S.me&&!discovery&&!memberTaskRoute()?feedbackLink+' · ':''}${privacyLink}</footer>`);
  main.removeAttribute('aria-busy');
@@ -281,7 +281,7 @@ function banner(level,message,{sticky=false}={}){
  const bad=level==='error';
  box.className='banner '+(bad?'banner-error':'banner-ok');
  box.setAttribute('role',bad?'alert':'status');
- box.innerHTML=`<span class="banner-icon" aria-hidden="true">${bad?'✕':'✓'}</span><span class="banner-text">${esc(message)}</span><button type="button" class="banner-close" aria-label="Chiudi avviso">×</button>`;
+ box.innerHTML=`<span class="banner-icon" aria-hidden="true"><img src="art/mu/${bad?'triste':'felice'}.svg" alt="" width="48" height="48"></span><span class="banner-text">${esc(message)}</span><button type="button" class="banner-close" aria-label="Chiudi avviso">×</button>`;
  box.hidden=false;
  box.querySelector('button').onclick=()=>{box.hidden=true;};
  clearTimeout(banner.t);

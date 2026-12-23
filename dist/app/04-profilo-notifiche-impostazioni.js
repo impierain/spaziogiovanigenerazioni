@@ -24,9 +24,10 @@ const missionStates={
  ready:'Da iniziare',running:'In corso',waiting:'In attesa di verifica',
  completed:'Completata',rejected:'Non convalidata'
 };
+const missionSymbols={ready:'○',running:'▶',waiting:'◷',completed:'✓',rejected:'×'};
 function missionTask({name,state,next='',details='',action=''}){
  return `<li class="mission-task">
-  <div class="mission-task-head"><h3>${esc(name)}</h3><span class="mission-state is-${state}">${missionStates[state]}</span></div>
+  <div class="mission-task-head"><h3>${esc(name)}</h3><span class="mission-state is-${state}"><span class="mission-state-icon" aria-hidden="true">${missionSymbols[state]}</span><span>${missionStates[state]}</span></span></div>
   ${next?'<p>'+next+'</p>':''}${details}
   ${action?`<div class="mission-task-actions">${action}</div>`:''}
  </li>`;

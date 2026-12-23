@@ -57,7 +57,7 @@ const badge=x=>`<span class="pill">${esc(x)}</span>`;
 const card=(html,color='')=>`<article class="card ${color}">${html}</article>`;
 const grid=(items,size='three')=>`<div class="grid ${size}">${items.join('')}</div>`;
 const section=(name,content,action='',id='')=>`<section><div class="section-head"><h2${id?` id="${id}" tabindex="-1"`:''}>${name}</h2>${action}</div>${content}</section>`;
-const title=(name,desc,eyebrow='CCA SIEMMU')=>`<header class="page-title"><span class="eyebrow">${eyebrow}</span><h1>${name}</h1>${desc?`<p>${desc}</p>`:''}</header>`;
+const title=(name,desc,eyebrow='CCA SIEMMU')=>`<header class="page-title">${eyebrow!=='CCA SIEMMU'?`<span class="eyebrow">${eyebrow}</span>`:''}<h1>${name}</h1>${desc?`<p>${desc}</p>`:''}</header>`;
 const link=(label,href)=>`<a class="btn" href="#${href}">${label} →</a>`;
 const btn=(label,action,id='',{secondary=false,extra=''}={})=>`<button type="button" data-action="${action}" data-id="${esc(id)}" ${extra} class="${secondary?'secondary':''}">${esc(label)}</button>`;
 const field=(name,label,type='text',extra='')=>`<label>${label}<input name="${name}" type="${type}" ${extra}></label>`;
@@ -106,7 +106,7 @@ function level(xp){
 }
 function profileChip({compact=false}={}){
  const l=level(S.totals.xp);
- return `<div class="row">${avatar()}<div>${compact?'':`<span class="eyebrow">LIVELLO ${l.number} / ${LEVELS.length}</span>`}<div class="metric">${esc(S.me.pseudonym)}</div><p>Livello ${l.number}: ${esc(l.name)}</p></div></div>${compact?'':'<p class="level-explanation">Il tuo livello cresce con gli XP delle attività: dal Latte alla Gran riserva, come un formaggio che matura.</p>'}<progress value="${l.top?1:l.progress}" max="${l.range}" aria-label="Progresso del livello"></progress><p class="muted"><strong>${l.xp} XP permanenti</strong>${l.top?' · livello massimo':` · ${l.left} XP al livello ${l.number+1}`}</p>`;
+ return `<div class="row${compact?' profile-identity':''}">${avatar()}<div>${compact?'':`<span class="eyebrow">LIVELLO ${l.number} / ${LEVELS.length}</span>`}<div class="metric">${esc(S.me.pseudonym)}</div><p>Livello ${l.number}: ${esc(l.name)}</p></div></div>${compact?'':'<p class="level-explanation">Il tuo livello cresce con gli XP delle attività: dal Latte alla Gran riserva, come un formaggio che matura.</p>'}<progress value="${l.top?1:l.progress}" max="${l.range}" aria-label="Progresso del livello"></progress><p class="muted"><strong>${l.xp} XP permanenti</strong>${l.top?' · livello massimo':` · ${l.left} XP al livello ${l.number+1}`}</p>`;
 }
 const loading=()=>`<p role="status">Stamu arrivannu…</p>`;
 const failCard=e=>card(`<h3>Qualcosa non ha funzionato</h3><p>${esc(e.message)}</p>${btn('Riprova','reload')}`);

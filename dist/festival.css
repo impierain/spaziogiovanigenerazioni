@@ -1,0 +1,365 @@
+/* CCA SIEMMU — sezioni a colori, interfaccia moderna e illustrazioni pixel art. */
+@font-face {
+  font-family: Anton;
+  src: url('fonts/Anton-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root:has(body.cozy-theme:not(.tv)) {
+  --font-display: Anton, 'Arial Narrow', var(--font-body);
+  --color-discover: #ff876f;
+  --color-calendar: #7ac5ff;
+  --color-member: #b6e66b;
+  --color-missions: #ffcf48;
+  --color-community: #c0a2ff;
+  --color-profile: #ff9fcc;
+  --festival-bg: #faf5ea;
+  --festival-focus: #205a9c;
+  --chrome-bg: #fffdf8;
+  --chrome-text: #151515;
+  --chrome-hover: #eee8dd;
+  --chrome-border: #72695c;
+  --festival-radius: 16px;
+  --festival-column: 46rem;
+  --ds-surface: #fffdf8;
+  --ds-text: #151515;
+  --ds-muted: #565656;
+  --ds-hover: #f0eade;
+  --ds-border: #797167;
+  --ds-focus: var(--festival-focus);
+  --ds-focus-gap: var(--ds-surface);
+  --ds-icon-surface: #fff;
+  --ds-action: #191919;
+  --ds-action-hover: #353535;
+  --ds-action-pressed: #080808;
+  --ds-on-action: #fff;
+  --ds-disabled: #e7e0d4;
+  --cozy-bg: var(--festival-bg);
+  --cozy-surface: var(--ds-surface);
+  --cozy-soft: var(--ds-hover);
+  --cozy-text: var(--ds-text);
+  --cozy-muted: var(--ds-muted);
+  --cozy-line: var(--ds-border);
+  --cozy-border: var(--ds-border);
+  --cozy-shadow: transparent;
+  --ink: var(--ds-text);
+  --paper: var(--ds-surface);
+  --ui-surface: var(--ds-surface);
+  --ui-muted: var(--ds-hover);
+  --ui-accent: var(--ds-action);
+  --ui-outline: var(--ds-border);
+  --ui-focus: var(--ds-focus);
+  --yellow: var(--ds-action);
+  --pink: var(--ds-hover);
+  --mint: var(--ds-hover);
+  --sky: var(--ds-hover);
+  --line: 1px solid var(--ds-border);
+}
+:root[data-theme="night"]:has(body.cozy-theme:not(.tv)) {
+  --festival-bg: #151515;
+  --festival-focus: #a7d6ff;
+  --chrome-bg: #1c1c1c;
+  --chrome-text: #fff;
+  --chrome-hover: #353535;
+  --chrome-border: #858585;
+  --ds-action: #fff4e3;
+  --ds-action-hover: #e9dac4;
+  --ds-action-pressed: #d5c6af;
+  --ds-on-action: #191919;
+  --ds-surface: #232323;
+  --ds-text: #fff;
+  --ds-muted: #c9c9c9;
+  --ds-hover: #353535;
+  --ds-border: #858585;
+  --ds-disabled: #353535;
+}
+
+body.cozy-theme:not(.tv) {
+  --section-color: var(--color-discover);
+  --section-deep: #962e20;
+  --section-icon: url('art/icone/home.svg');
+  --section-ink: #191919;
+  --festival-accent: var(--section-deep);
+  --festival-progress: var(--section-deep);
+  --section-soft: color-mix(in srgb, var(--section-color) 20%, var(--ds-surface));
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+/* I collegamenti interni riprendono il colore della rispettiva sezione. */
+body.cozy-theme[data-page="calendario"] {
+  --section-color: var(--color-calendar);
+  --section-deep: #195e91;
+  --section-icon: url('art/icone/calendario.svg');
+}
+body.cozy-theme:is([data-page="home"], [data-page="disponibilita"], [data-page="accedi"], [data-page="ingresso"], [data-page="correggi-uscita"], [data-page="ancora-in-sede"]) {
+  --section-color: var(--color-member);
+  --section-deep: #3a6819;
+  --section-icon: url('art/icone/profilo.svg');
+}
+body.cozy-theme:is([data-page="missioni"], [data-page="trofei"], [data-page="putia"]) {
+  --section-color: var(--color-missions);
+  --section-deep: #805100;
+  --section-icon: url('art/icone/missioni.svg');
+}
+body.cozy-theme[data-page="trofei"] { --section-icon: url('art/icone/crown.svg'); }
+body.cozy-theme[data-page="putia"] { --section-icon: url('art/icone/bag.svg'); }
+body.cozy-theme:is([data-page="comunita"], [data-page="spazio"], [data-page="assemblea"], [data-page="proposte"], [data-page="banca"]) {
+  --section-color: var(--color-community);
+  --section-deep: #654097;
+  --section-icon: url('art/icone/comunita.svg');
+}
+body.cozy-theme[data-page="banca"] { --section-icon: url('art/icone/clock.svg'); }
+body.cozy-theme:is([data-page="profilo"], [data-page="presenze"], [data-page="impostazioni"]) {
+  --section-color: var(--color-profile);
+  --section-deep: #9c2c61;
+  --section-icon: url('art/icone/profilo.svg');
+}
+:root[data-theme="night"] body.cozy-theme:not(.tv) {
+  --festival-accent: var(--section-color);
+  --festival-progress: var(--section-color);
+  --section-soft: color-mix(in srgb, var(--section-color) 12%, var(--ds-surface));
+}
+
+body.cozy-theme:not(.tv) main {
+  max-inline-size: calc(var(--festival-column) + 32px);
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin-inline: auto;
+  border: 0;
+  padding-inline: 16px;
+}
+body.cozy-theme:not(.tv) :is(.discover-page, .member-page, .mission-task-page, .calendar-page, .community-page, .profile-page) {
+  max-inline-size: var(--festival-column);
+  gap: 16px;
+}
+body.cozy-theme:not(.tv) :is(h1, h2, .brand > span) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: .01em;
+  line-height: 1.12;
+  text-transform: none;
+}
+body.cozy-theme:not(.tv) main :is(.discover-page, .member-page, .mission-task-page, .calendar-page, .community-page, .profile-page) :is(h1, h2) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.12;
+}
+body.cozy-theme:not(.tv) main h1 { font-size: clamp(2.5rem, 7vw, 4rem); line-height: 1.08; }
+body.cozy-theme:not(.tv) main h2 { font-size: clamp(1.5rem, 4vw, 2rem); }
+body.cozy-theme:not(.tv) :is(h3, .eyebrow) { font-family: var(--font-body); font-weight: 750; }
+body.cozy-theme:not(.tv) main .eyebrow { color: var(--festival-accent); font-size: .875rem; }
+body.cozy-theme:not(.tv) main .metric { font-family: var(--font-display); color: var(--festival-accent); font-weight: 400; }
+
+/* Navigazione: i colori identificano le sezioni, con etichette sempre leggibili. */
+body.cozy-theme:not(.tv) :is(.top, #nav) {
+  background: var(--chrome-bg);
+  color: var(--chrome-text);
+  border-color: var(--chrome-border);
+  box-shadow: none;
+}
+body.cozy-theme:not(.tv) .top .brand { color: var(--chrome-text); }
+body.cozy-theme:not(.tv) .top .brand > span { font-size: clamp(1.3rem, 4vw, 1.95rem); }
+body.cozy-theme:not(.tv) .top .brand small { font-family: var(--font-body); font-size: .875rem; text-transform: none; color: var(--chrome-text); }
+body.cozy-theme:not(.tv) .top .brand img { border: 0; border-radius: 12px; box-shadow: none; background: #fff; }
+body.cozy-theme:not(.tv) .top .header-controls :is(#wallet-link, #notifications, #settings-link, #theme-toggle) {
+  border: 1px solid #888;
+  border-radius: 12px;
+  box-shadow: none;
+  color: var(--ds-text);
+  background: var(--ds-surface);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+body.cozy-theme:not(.tv) #nav a { --tab-color: var(--color-discover); color: var(--chrome-text); border-radius: 12px; }
+body.cozy-theme:not(.tv) #nav a[href="#calendario"] { --tab-color: var(--color-calendar); }
+body.cozy-theme:not(.tv) #nav a:is([href="#home"], [href="#accedi"]) { --tab-color: var(--color-member); }
+body.cozy-theme:not(.tv) #nav a[href="#missioni"] { --tab-color: var(--color-missions); }
+body.cozy-theme:not(.tv) #nav a:is([href="#comunita"], [href="#spazio"]) { --tab-color: var(--color-community); }
+body.cozy-theme:not(.tv) #nav a:not([aria-current]):hover { background: var(--chrome-hover); }
+body.cozy-theme:not(.tv) #nav a[aria-current] { background: var(--tab-color); color: #191919; border-color: #191919; }
+body.cozy-theme:not(.tv) #nav a:focus-visible { outline-color: var(--ds-focus); box-shadow: inset 0 0 0 6px var(--chrome-bg); }
+body.cozy-theme:not(.tv) #nav .nav-icon-tile { border-radius: 8px; background: var(--tab-color); }
+body.cozy-theme:not(.tv) #nav a[aria-current] .nav-icon-tile { background: #fffdf8; }
+
+/* Lettura lineare e schede raccolte. I componenti illustrati conservano i loro colori. */
+body.cozy-theme:not(.tv) :is(.card, .notice, .hero, .page-title, .space-signpost, .mode, .celebration-card, .mu-task-dialog, .world-section) {
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--festival-radius);
+  box-shadow: none;
+}
+body.cozy-theme:not(.tv) main :is(.page-title, .member-page > .page-title, .community-page > header, .profile-page > header) {
+  position: relative;
+  min-block-size: clamp(88px, 16vw, 112px);
+  display: grid;
+  align-content: center;
+  background: var(--section-color);
+  color: var(--section-ink);
+  border: 2px solid #191919;
+  border-radius: var(--festival-radius);
+  box-shadow: 0 3px 0 #191919;
+  padding: clamp(16px, 3vw, 24px);
+  padding-inline-end: clamp(78px, 15vw, 102px);
+  margin-block-end: 12px;
+  overflow-wrap: anywhere;
+}
+body.cozy-theme:not(.tv) main :is(.page-title, .member-page > .page-title, .community-page > header, .profile-page > header)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 14px;
+  transform: translateY(-50%);
+  inline-size: clamp(48px, 12vw, 72px);
+  block-size: clamp(48px, 12vw, 72px);
+  border: 1px solid #191919;
+  border-radius: 12px;
+  background: #fffdf8 var(--section-icon) center / 78% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+body.cozy-theme:not(.tv) main :is(.page-title, .member-page > .page-title, .community-page > header, .profile-page > header) :is(h1, p, .eyebrow) { color: var(--section-ink); }
+body.cozy-theme:not(.tv) :is(.member-page, .calendar-page, .community-page, .profile-page) > :is(header, .page-title) { margin: 0; }
+body.cozy-theme:not(.tv) :is(.discover-venue, .discover-event, .discover-empty, .calendar-card, .community-card, .profile-panel, .mission-task, .mission-task-page .presence-focus, details.mission-group, .member-page .card.member-opening, .member-page .card.member-availability, .member-page .member-more, .member-page .member-weekly) {
+  border: 1px solid var(--ds-border);
+  border-radius: var(--festival-radius);
+  background: var(--ds-surface);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ds-border) 28%, transparent);
+}
+body.cozy-theme:not(.tv) :is(.calendar-card, .discover-event) :is(img, .calendar-cover) { border-radius: 10px; }
+body.cozy-theme:not(.tv) :is(.card, .calendar-card, .discover-event, .community-card, .profile-overview) { gap: 12px; }
+body.cozy-theme:not(.tv) .mission-task-list { display: grid; gap: 10px; border: 0; }
+body.cozy-theme:not(.tv) .mission-task { padding: clamp(14px, 3vw, 20px); border-inline-start: 5px solid var(--section-color); }
+body.cozy-theme:not(.tv) .mission-state { border-radius: 7px; display: inline-flex; gap: 5px; align-items: center; }
+body.cozy-theme:not(.tv) .mission-state-icon { font-weight: 800; }
+body.cozy-theme:not(.tv) .mission-state:not(.is-running, .is-waiting, .is-completed, .is-rejected) { color: var(--ds-text); background: var(--ds-hover); }
+body.cozy-theme:not(.tv) .mission-state.is-running { color: #332500; background: #ffdf86; }
+body.cozy-theme:not(.tv) .activity-countdown { background: var(--section-color); color: var(--section-ink); border: 1px solid #191919; border-radius: 7px; padding: 3px 8px; font-size: .875rem; }
+body.cozy-theme:not(.tv) main a:not(.btn, .profile-trophy, .world-pin) { color: var(--festival-accent); text-underline-offset: .15em; }
+body.cozy-theme:not(.tv) :is(.community-exchanges, .community-more) ul { width: 100%; padding: 0; margin: 0; list-style: none; }
+body.cozy-theme:not(.tv) :is(.community-exchanges, .community-more) li + li { border-block-start: 1px solid var(--ds-border); }
+body.cozy-theme:not(.tv) .community-exchanges .community-link { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; inline-size: 100%; padding-block: 8px; }
+body.cozy-theme:not(.tv) .community-exchanges .community-link img { display: block; padding: 5px; border-radius: 10px; background: var(--section-color); image-rendering: pixelated; }
+body.cozy-theme:not(.tv) .community-more > h2 { margin-block-start: 12px; }
+
+/* Il manifesto di Scopri usa il panorama originale dei Sicani. */
+body.cozy-theme:not(.tv) .discover-intro {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: clamp(18px, 4vw, 32px);
+  background: var(--section-color);
+  color: var(--section-ink);
+  border: 2px solid #191919;
+  border-radius: var(--festival-radius);
+  box-shadow: 0 4px 0 #191919;
+}
+body.cozy-theme:not(.tv) main .discover-page .discover-intro h1 {
+  color: var(--section-ink);
+  font-size: clamp(3rem, 10.5vw, 6.5rem);
+  line-height: 1;
+}
+body.cozy-theme:not(.tv) .discover-intro h1 span { color: var(--section-ink); }
+body.cozy-theme:not(.tv) .discover-intro p { max-inline-size: 48ch; font-size: 1.125rem; }
+body.cozy-theme:not(.tv) .discover-landscape { inline-size: 100%; block-size: auto; aspect-ratio: 2.4; border: 2px solid #191919; border-radius: 12px; }
+body.cozy-theme:not(.tv) .discover-page .opening-plan { grid-template-columns: minmax(0, 1fr); }
+
+/* Un'unica famiglia di controlli, con contrasto esplicito per tutti gli stati. */
+body.cozy-theme:not(.tv) :is(button.secondary, a.btn.secondary, .quiet-actions .btn, .hero .btn + .btn, .tabs .btn, button[aria-pressed], [data-action="mission-page"]) {
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-border);
+  border-radius: 12px;
+  box-shadow: none;
+  min-block-size: var(--ds-target);
+  font-size: var(--ds-control-font);
+}
+body.cozy-theme:not(.tv) :is(button.secondary, a.btn.secondary, .quiet-actions .btn, .hero .btn + .btn, .tabs .btn, button[aria-pressed], [data-action="mission-page"]):hover {
+  background: var(--ds-hover);
+  color: var(--ds-text);
+  transform: none;
+}
+body.cozy-theme:not(.tv) :is(button[aria-pressed="true"], .calendar-filters a[aria-current], .week span.today, .week span.active, .week .day-open) {
+  background: var(--section-color);
+  color: var(--section-ink);
+  border-color: #191919;
+}
+body.cozy-theme:not(.tv) :is(input, select, textarea) { border-radius: 8px; }
+body.cozy-theme:not(.tv) :is(input[type="radio"], input[type="checkbox"]) { accent-color: var(--ds-action); }
+body.cozy-theme:not(.tv) main a:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 3px; }
+body.cozy-theme:not(.tv) .calendar-filters a[aria-current] { color: var(--section-ink); }
+body.cozy-theme:not(.tv) nav.calendar-filters { background: transparent; }
+body.cozy-theme:not(.tv) .calendar-filters a { border-radius: 12px; }
+
+/* Conferme ed errori usano testo e simboli, oltre al colore. */
+body.cozy-theme:not(.tv) .banner {
+  border: 2px solid var(--ds-border);
+  border-radius: 14px;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  box-shadow: none;
+}
+body.cozy-theme:not(.tv) .banner-ok { --banner-color: var(--color-member); border-block-start: 5px solid #4f771e; }
+body.cozy-theme:not(.tv) .banner-error { --banner-color: #ffad9a; border-block-start: 5px solid #b8412e; }
+body.cozy-theme:not(.tv) .banner-icon { inline-size: 54px; block-size: 54px; border: 1px solid #191919; border-radius: 10px; background: var(--banner-color); }
+body.cozy-theme:not(.tv) .banner-icon img { display: block; inline-size: 48px; block-size: 48px; object-fit: contain; image-rendering: pixelated; }
+body.cozy-theme:not(.tv) .banner-text { align-self: center; }
+body.cozy-theme:not(.tv) .banner-close { background: var(--ds-hover); color: var(--ds-text); border: 1px solid var(--ds-border); border-radius: 8px; }
+
+/* Dati reali del percorso rappresentati con barre leggibili. */
+body.cozy-theme:not(.tv) :is(progress, .journey-track) {
+  border: 1px solid var(--ds-border);
+  background: var(--ds-hover);
+  border-radius: 5px;
+  block-size: 16px;
+  overflow: hidden;
+}
+body.cozy-theme:not(.tv) progress { inline-size: 100%; }
+body.cozy-theme:not(.tv) progress::-webkit-progress-bar { background: var(--ds-hover); }
+body.cozy-theme:not(.tv) progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, var(--festival-progress) 0 12px, var(--ds-hover) 12px 15px); }
+body.cozy-theme:not(.tv) progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(--festival-progress) 0 12px, var(--ds-hover) 12px 15px); }
+body.cozy-theme:not(.tv) .journey-track i { background: repeating-linear-gradient(90deg, var(--festival-progress) 0 12px, var(--ds-hover) 12px 15px); }
+body.cozy-theme:not(.tv) .journey-bar { background: var(--ds-surface); color: var(--ds-text); border-color: var(--ds-border); border-radius: 12px; box-shadow: none; }
+body.cozy-theme:not(.tv) .journey-level { background: var(--section-color); color: var(--section-ink); border: 1px solid #191919; border-radius: 6px; }
+body.cozy-theme:not(.tv) .member-page .member-weekly { background: var(--section-soft); }
+body.cozy-theme:not(.tv) .member-weekly .weekly-torch { inline-size: 48px; block-size: 48px; padding: 5px; background: var(--section-color); border: 1px solid #191919; border-radius: 10px; }
+body.cozy-theme:not(.tv) .profile-identity { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px; background: var(--section-soft); border-radius: 12px; }
+body.cozy-theme:not(.tv) .profile-overview .profile-identity .avatar { inline-size: 100%; block-size: auto; aspect-ratio: 1; border-radius: 10px; }
+body.cozy-theme:not(.tv) .profile-identity .metric { font-size: clamp(1.3rem, 4vw, 1.9rem); overflow-wrap: anywhere; }
+body.cozy-theme:not(.tv) main .profile-trophy { grid-template-columns: 58px minmax(0, 1fr) auto; border-radius: 12px; background: var(--section-soft); }
+body.cozy-theme:not(.tv) main .profile-trophy :is(svg,img) { padding: 4px; background: var(--section-color); border-radius: 8px; }
+body.cozy-theme:not(.tv) .calendar-card { border-block-start: 5px solid var(--section-color); }
+body.cozy-theme:not(.tv) .calendar-when time { color: var(--festival-accent); }
+
+body.cozy-theme:not(.tv) .site-foot .project-logos {
+  background: var(--ds-surface);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--festival-radius);
+  padding: 14px;
+}
+body.cozy-theme:not(.tv) .site-foot .project-logos .project-code { grid-column: 1 / -1; width: 100%; font: 400 1rem/1.35 var(--font-body); overflow-wrap: anywhere; }
+body.cozy-theme:not(.tv) .site-foot .project-logos img { max-inline-size: 215px; block-size: 66px; object-fit: contain; }
+
+@media (min-width: 1000px) {
+  body.cozy-theme:not(.tv) .layout { grid-template-columns: 196px minmax(0, 1fr); }
+  body.cozy-theme:not(.tv) #nav { border-radius: 0 0 16px 0; }
+  body.cozy-theme:not(.tv) main { padding-inline: 24px; max-inline-size: calc(var(--festival-column) + 48px); }
+}
+@media (max-width: 539px) {
+  body.cozy-theme:not(.tv) #nav a { font-size: 1rem; }
+  body.cozy-theme:not(.tv) .discover-intro p { font-size: 1rem; }
+}
+@media (min-width: 480px) and (max-width: 539px) {
+  body.cozy-theme:not(.tv) #nav[data-session="member"] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  body.cozy-theme:not(.tv) #nav[data-session="member"] a { grid-column: auto; padding-inline: 1px; }
+  body.cozy-theme:not(.tv) #nav[data-session="member"] .nav-label { white-space: nowrap; overflow-wrap: normal; }
+}
+@media (max-width: 390px) {
+  body.cozy-theme:not(.tv) .top .brand img { inline-size: 44px; block-size: 44px; }
+  body.cozy-theme:not(.tv) .top .brand > span { font-size: 1.15rem; }
+}
+@media print {
+  body.cozy-theme:not(.tv) main { max-inline-size: none; padding: 0; }
+}

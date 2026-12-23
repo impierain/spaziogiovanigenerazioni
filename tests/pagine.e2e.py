@@ -462,6 +462,19 @@ sql += """INSERT INTO trophies_awarded (member_id,trophy_id,awarded_at) VALUES
   ('socio','cca',unixepoch()-86400),('socio','casa',unixepoch()-3600);
   INSERT INTO joy_rewards (member_id,kind,ref,payload,seen_at)
   VALUES ('socio','bundle','profile-e2e','{"prize":"ulivo"}',unixepoch());"""
+# La settimana precedente ha due presenze sovrapposte (150 minuti reali).
+rome_now = datetime.now(ZoneInfo('Europe/Rome'))
+monday = (rome_now - timedelta(days=rome_now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+last_week = int((monday - timedelta(days=7)).timestamp())
+sql += f"""INSERT INTO accessi(member_id,direction,at,source) VALUES
+ ('socio','IN',{last_week+3600},'pannello'),('socio','OUT',{last_week+9000},'pannello'),
+ ('referente','IN',{last_week+5400},'pannello'),('referente','OUT',{last_week+12600},'pannello');
+ INSERT INTO trophies_awarded(member_id,trophy_id,awarded_at) VALUES ('missioni','cca',{last_week+3600});
+ INSERT INTO awards(member_id,source,ref,title,cheese) VALUES ('socio','scambio','putia-e2e','Premio prova',10);
+ INSERT INTO rewards(id,name,description,cost,quantity,art) VALUES
+ ('e2e-shop','Taccuino di prova','Un premio per il test.',2,1,'book'),
+ ('e2e-soldout','Premio esaurito','Scorte finite.',1,0,'star'),
+ ('e2e-locked','Premio raro','Da conquistare.',5000,1,'crown');"""
 r = wrangler('d1', 'execute', 'DB', '--local', '--persist-to', STATE, '--command', sql)
 assert r.returncode == 0, r.stdout + r.stderr
 
@@ -486,6 +499,12 @@ try:
         browser = p.chromium.launch()
         public = p.request.new_context()
         assert public.get(f'{BASE}/api/achievement-board').status == 404
+        recap = public.get(f'{BASE}/api/recap/weekly')
+        assert recap.ok
+        data = recap.json()
+        assert data['start'] == last_week and data['end'] == int(monday.timestamp())
+        assert data['openingMinutes'] >= 150 and data['trophies'] >= 1, data
+        assert set(data) == {'start', 'end', 'openingMinutes', 'activities', 'missions', 'trophies'}
         public.dispose()
         for who, pages in (('socio', member_pages), ('referente', organizer_pages),
                            (None, {'home': 'CCA SIEMMU', 'calendario': 'Serata giochi', 'spazio': 'Lo spazio',
@@ -597,6 +616,18 @@ try:
         page = ctx.new_page()
         page.goto(f'{BASE}/#scopri')
         expect(page.get_by_role('region', name='Orari dei prossimi 7 giorni')).to_contain_text('16:00–20:00')
+        launch = page.get_by_role('button', name='La settimana in Cca Siemmu')
+        expect(launch).to_be_visible()
+        expect(page.locator('dialog[open]')).to_have_count(0)
+        launch.click()
+        recap_dialog = page.get_by_role('dialog')
+        expect(recap_dialog.get_by_role('heading', name='Ore di apertura')).to_be_visible()
+        for heading in ('Attività vissute', 'Missioni verificate', 'Trofei conquistati'):
+            recap_dialog.get_by_role('button', name='Avanti').click()
+            expect(recap_dialog.get_by_role('heading', name=heading)).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(recap_dialog).to_have_count(0)
+        expect(launch).to_be_focused()
         assert 'Socio Prova' not in page.inner_text('main')
         page.goto(f'{BASE}/#calendario/att1')
         page.get_by_role('link', name='Accedi per prenotare').click()
@@ -628,6 +659,26 @@ try:
         ctx = browser.new_context(service_workers='block')
         ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['referente'], 'domain': 'localhost', 'path': '/', 'secure': True}])
         check_presence(ctx.new_page(), 'home', 'member-presence-action')
+        ctx.close()
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, service_workers='block', reduced_motion='reduce')
+        ctx.add_cookies([{'name': '__Host-cca_session', 'value': tokens['socio'], 'domain': 'localhost', 'path': '/', 'secure': True}])
+        page = ctx.new_page()
+        page.goto(f'{BASE}/#putia')
+        item = page.locator('.shop-item').filter(has_text='Taccuino di prova')
+        expect(item.get_by_role('button', name='Riscatta Taccuino di prova')).to_be_visible()
+        expect(page.locator('.shop-item').filter(has_text='Premio esaurito').get_by_role('button')).to_have_count(0)
+        expect(page.locator('.shop-item').filter(has_text='Premio raro').get_by_role('button')).to_have_count(0)
+        item.get_by_text('Dettagli', exact=True).click()
+        expect(item.get_by_text('Un premio per il test.')).to_be_visible()
+        item.get_by_role('button', name='Riscatta Taccuino di prova').click()
+        page.get_by_role('dialog', name='Confermi l’operazione?').get_by_role('button', name='Conferma').click()
+        confirmation = page.get_by_role('dialog', name='Premio riscattato!')
+        expect(confirmation).to_be_visible()
+        confirmation.get_by_role('button', name='Chiudi').click()
+        expect(page.locator('#shop-redemptions')).to_contain_text('Taccuino di prova')
+        page.locator('#shop-redemptions').get_by_role('button', name='Annulla').click()
+        page.get_by_role('dialog', name='Confermi l’operazione?').get_by_role('button', name='Conferma').click()
+        expect(item.get_by_role('button', name='Riscatta Taccuino di prova')).to_be_visible()
         ctx.close()
         browser.close()
 finally:

@@ -25,7 +25,7 @@ export const trophyEmail = (name, trophies) => layout({
 
 export const redemptionEmail = (name, {reward, cost, balance, status}) => status === 'delivered'
  ? layout({subject: `Premio consegnato: ${reward} · CCA SIEMMU`, title: 'Premio consegnato!', intro: `Ciao ${name}, ti abbiamo consegnato il premio che avevi riscattato. Goditelo!`, items: [{title: reward, text: `${tumazzi(cost)}`}], button: 'Apri la Putìa', url: `${SITE}/#putia`})
- : layout({subject: `Hai riscattato: ${reward} · CCA SIEMMU`, title: 'Premio riscattato!', intro: `Ciao ${name}, hai riscattato un premio nella Putìa. Consulta gli orari aggiornati nella sezione Spazio e passa in sede: un referente te lo consegna.`, items: [{title: reward, text: `${tumazzi(cost)} spesi · te ne restano ${balance}`}], button: 'Apri la Putìa', url: `${SITE}/#putia`, note: 'Cambiato idea? Puoi annullare il riscatto finché non è consegnato: i Tumazzi tornano subito tuoi.'});
+ : layout({subject: `Hai riscattato: ${reward} · CCA SIEMMU`, title: 'Premio riscattato!', intro: `Ciao ${name}, hai riscattato un premio nella Putìa. Consulta gli orari aggiornati nella pagina Scopri e passa in sede: un referente te lo consegna.`, items: [{title: reward, text: `${tumazzi(cost)} spesi · te ne restano ${balance}`}], button: 'Apri la Putìa', url: `${SITE}/#putia`, note: 'Cambiato idea? Puoi annullare il riscatto finché non è consegnato: i Tumazzi tornano subito tuoi.'});
 
 export const reminderEmail = (name, {activity, when}) => layout({
  subject: `Promemoria: ${activity} · CCA SIEMMU`, title: 'Ti aspettiamo!',
@@ -56,7 +56,7 @@ export const proposalEmail = (name, {proposal, when}) => layout({
 });
 
 // Promemoria mensile per chi non ha l'app o non ha confermato le notifiche.
-const STEPS_COMMON = ['Apri CCA SIEMMU dall’icona e accedi.', 'Dal profilo tocca «Attiva le notifiche» e consenti.', 'Quando arriva la notifica di prova, toccala per confermare: ricevi 1 Tumazzu in regalo.'];
+const STEPS_COMMON = ['Apri CCA SIEMMU dall’icona e accedi.', 'Da Impostazioni apri Notifiche, tocca «Attiva le notifiche» e consenti.', 'Quando arriva la notifica di prova, toccala per confermare: ricevi 1 Tumazzu in regalo.'];
 const numbered = steps => steps.map((x, i) => `${i + 1}. ${x}`).join(' ');
 export const notificationsEmail = (name, {hasApp}) => layout({
  subject: hasApp ? 'Attiva le notifiche di CCA SIEMMU · un minuto' : 'Scarica l’app di CCA SIEMMU e attiva le notifiche · un minuto',

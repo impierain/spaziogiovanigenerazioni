@@ -156,7 +156,7 @@ async function tvPage(){
  const z=tvZoom(pref.get('tvzoom',1));
  return `<div class="tv-frame"><div class="tv-screen" style="--tvz:${z}">
  <div class="tv-tools no-print" aria-label="Impostazioni della schermata TV">${btn('A−','tvzoom','down',{secondary:true})}${btn('A+','tvzoom','up',{secondary:true})}${btn('Tema','theme','',{secondary:true})}</div>
- <header class="tv-top"><div class="tv-brand"><img src="icon.svg" alt=""><div>CCA SIEMMU<small>e boni siemmu · Spazio Giovani Generazioni</small></div></div>
+ <header class="tv-top"><div class="tv-brand"><img src="icon.svg?v=shop-recap-01" alt=""><div>CCA SIEMMU<small>e boni siemmu · Spazio Giovani Generazioni</small></div></div>
  <div class="tv-opening"><div class="tv-live ${st?.open?'live-on':'live-off'}"><span class="live-dot" aria-hidden="true"></span>${typeof st?.open==='boolean'?st.open?'Aperto ora':'Chiuso al momento':'Stato non disponibile'}</div><p class="tv-hours"><span>Orari di oggi</span><strong>${esc(todayHours(st?.plan))}</strong></p></div>
  <div class="tv-clock"><strong id="tv-time">${tvTime()}</strong><span id="tv-date">${esc(tvDate())}</span></div></header>
  <div class="tv-main"><section class="tv-left tv-panel" aria-labelledby="tv-activities-title"><h2 id="tv-activities-title">Prossime attività</h2>

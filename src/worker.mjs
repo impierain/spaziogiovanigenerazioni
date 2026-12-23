@@ -54,6 +54,7 @@ const routes = [
  ['GET', '/api/status', 'public', accessi.status],
  ['POST', '/api/client-error', 'public', errori.report],
  ['GET', '/api/community', 'public', stats.community],
+ ['GET', '/api/recap/weekly', 'public', stats.weeklyRecap],
  ['GET', '/api/space/visit', 'public', space.visit],
  ['PUT', '/api/space/visit', 'organizer', space.saveVisit],
  ['GET', '/api/calendar/assembly', 'public', space.calendarAssembly],

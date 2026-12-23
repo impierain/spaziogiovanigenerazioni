@@ -30,16 +30,16 @@ async function shareCardImage({headline,subtitle,trophy,trophyId}){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=1080;
  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('La card non è disponibile in questo browser.');
  ctx.imageSmoothingEnabled=false;
- const bg=night?'#253841':'#FFF1CB',ink=night?'#FFF1CB':'#29251F';
+ const bg=night?'#151515':'#faf5ea',ink=night?'#fffdf8':'#191919';
  const block=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
  const text=(value,x,y,size,max)=>{ctx.fillStyle=ink;ctx.font=`700 ${size}px "Atkinson Hyperlegible Next",sans-serif`;ctx.fillText(value,x,y,max);};
  block(bg,0,0,1080,1080);ctx.strokeStyle=ink;ctx.lineWidth=8;ctx.strokeRect(24,24,1032,1032);
  const crop=scene.height-(scene.width*470/1024);ctx.drawImage(scene,0,Math.max(0,crop/2),scene.width,scene.width*470/1024,28,28,1024,470);
  block(bg,60,60,402,100);ctx.lineWidth=6;ctx.strokeRect(60,60,402,100);text('CCA SIEMMU',88,123,47,360);
- block('#E4D3A4',76,544,288,288);ctx.lineWidth=8;ctx.strokeRect(76,544,288,288);ctx.drawImage(portrait,92,560,256,256);
+ block(trophy?'#ffcf48':'#ff9fcc',76,544,288,288);ctx.lineWidth=8;ctx.strokeRect(76,544,288,288);ctx.drawImage(portrait,92,560,256,256);
  text(trophy?'TRAGUARDO RAGGIUNTO':'IL TUO PERCORSO',414,587,28,570);
  text(headline,414,657,46,570);text(subtitle,414,719,29,570);
- block('#423A2C',414,764,570,30);const l=level(S.totals.xp);block('#E6B94D',418,768,Math.max(0,Math.min(562,trophy||l.top?562:562*l.progress/l.range)),22);
+ block(night?'#353535':'#ded6c9',414,764,570,30);const l=level(S.totals.xp);block(trophy?'#ffcf48':'#b6e66b',418,768,Math.max(0,Math.min(562,trophy||l.top?562:562*l.progress/l.range)),22);
  text('E boni siemmu.',78,921,47,900);text('Cammarata + San Giovanni Gemini',78,974,27,930);
  return canvas.toDataURL('image/png');
 }
@@ -109,6 +109,7 @@ main.addEventListener('input',event=>{
  status.textContent=shown===0?'Nessun socio trovato.':shown===1?'1 socio trovato.':`${shown} soci trovati.`;
 });
 const actions={
+ async 'weekly-recap'(_id,el){await openWeeklyRecap(el);},
  'joy-all-missions'(){
   missionSearch='';missionCategory='recommended';missionPage=0;
   const search=main.querySelector('#mission-search');
@@ -216,7 +217,11 @@ const actions={
  },
  async 'install-app'(){if(!installEvent){say('Usa il menu del browser: «Installa app» o «Aggiungi a schermata Home».');return;}try{installEvent.prompt();await installEvent.userChoice;}catch{}render();},
  async rotate(){if(!await confirmAction('Il vecchio QR smetterà di funzionare e dovrai ristampare il cartello. Continuare?'))return;await run(()=>api('/checkin-code/rotate',{method:'POST',body:{}}),'Codice cambiato: ristampa il cartello.');},
- async redeem(id){let r;await run(async()=>{r=await api(`/rewards/${encodeURIComponent(id)}/redeem`,{method:'POST',body:{}});},null,{rerender:false})&&(say(`Premio riscattato! ${r.emailSent?'Ti abbiamo scritto una email con le istruzioni.':'Passa in sede per ritirarlo.'}`),await render());},
+ async redeem(id){
+  const route=location.hash;let result;
+  const ok=await run(async()=>{result=await api(`/rewards/${encodeURIComponent(id)}/redeem`,{method:'POST',body:{}});},null);
+  if(ok&&route===location.hash)taskFeedback('Premio riscattato!',`Passa in sede per ritirarlo. Ti restano ${tumazzi(result.balance)}.`,{action:'<a class="btn" href="#scopri">Consulta gli orari della sede</a>',focusTarget:'shop-redemptions-summary'});
+ },
  async redeemCancel(id){await run(()=>api(`/redemptions/${encodeURIComponent(id)}/cancel`,{method:'POST',body:{}}),'Riscatto annullato: i Tumazzi sono tornati.');},
  async redDeliver(id){await run(()=>api(`/redemptions/${encodeURIComponent(id)}/deliver`,{method:'POST',body:{}}),'Premio consegnato. Il socio trova la conferma nelle notifiche.');},
  async rewardActive(id,el){await run(()=>api(`/rewards/${encodeURIComponent(id)}`,{method:'PATCH',body:{active:el.dataset.active==='1'}}),'Vetrina aggiornata.');},

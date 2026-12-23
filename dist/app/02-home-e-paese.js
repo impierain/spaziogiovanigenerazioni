@@ -261,17 +261,19 @@ async function trofei(){
 }
 async function putia(){
  if(!S.me)return needLogin();
- const [rw,rd]=await Promise.all([api('/rewards'),api('/redemptions')]);
- const bal=rw.balance;
- const list=rw.rewards.filter(r=>r.active);
- return title('A Putìa','Il negozietto dello spazio: spendi i Tumazzi guadagnati in premi. Si ritirano in sede.')+
- section('Il mio saldo',card(`<div class="stat-figure">${pixelIcon(cheese)}<strong class="metric">${tumazzi(bal)}</strong></div><p class="muted">${rw.earned} guadagnati · ${rw.spent} spesi</p>`))+
- (window.CCAJoy?.bundlePanel()||'')+section('Premi',list.length?grid(list.map(r=>{
-  const out=r.stock!==null&&r.stock<=0,poor=bal<r.cost;
-  return card(`${art(r.art)}<h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><p><strong>${tumazzi(r.cost)}</strong>${r.stock!==null?` · ${out?'esaurito':`${r.stock} disponibili`}`:''}</p>${out?badge('Esaurito'):poor?`<p class="muted">Ti mancano ${tumazzi(r.cost-bal)}.</p>`:btn('Riscatta','redeem',r.id)}`);
- }),'three'):card('<p>I referenti non hanno ancora messo premi in vetrina.</p>'))+
- section('I miei riscatti',rd.redemptions.length?card(`<ul class="list">${rd.redemptions.map(x=>`<li><strong>${esc(x.rewardName)}</strong> · ${tumazzi(x.cost)} · ${dateShort(x.createdAt)} · ${badge(x.status==='pending'?'Da ritirare':x.status==='delivered'?'Consegnato':'Annullato')}${x.status==='pending'?` ${btn('Annulla','redeemCancel',x.id,{secondary:true})}`:''}</li>`).join('')}</ul>`):card('<p>Non hai ancora riscattato nulla.</p>'))+
- `<p class="muted">I riscatti sono salvati qui e nelle notifiche. Ritira i premi in sede: nessuna email aggiuntiva.</p>`;
+ const [rw,rd]=await Promise.all([api('/rewards'),api('/redemptions?scope=mine')]);
+ const bal=rw.balance,list=rw.rewards.filter(r=>r.active);
+ const pending=rd.redemptions.filter(x=>x.status==='pending').length;
+ const bundle=window.CCAJoy?.bundlePanel()||'';
+ return `<div class="shop-page">${title('A Putìa','Scambia i tuoi Tumazzi con premi da ritirare in sede.')}
+  <section class="shop-wallet" aria-label="Il mio saldo"><div class="shop-wallet-main">${pixelIcon(cheese)}<div><span>Il mio saldo</span><strong>${bal} <small>${Number(bal)===1?'Tumazzu':'Tumazzi'}</small></strong></div></div><div class="shop-wallet-stats"><span><strong>${rw.earned}</strong> guadagnati</span><span><strong>${rw.spent}</strong> spesi</span></div></section>
+  <section aria-labelledby="shop-catalog-title"><h2 id="shop-catalog-title">In vetrina</h2>${list.length?`<ul class="shop-grid" role="list">${list.map(r=>{
+   const out=r.stock!==null&&r.stock<=0,poor=bal<r.cost;
+   return `<li class="shop-item ${out?'is-soldout':poor?'is-locked':''}"><div class="shop-art">${art(r.art)}${out?'<span class="shop-tag">Esaurito</span>':poor?'<span class="shop-tag">Da sbloccare</span>':''}</div><div class="shop-item-info"><h3>${esc(r.name)}</h3><span class="shop-price">${pixelIcon(cheese)} ${tumazzi(r.cost)}</span>${r.stock!==null&&!out?`<p class="shop-stock">${r.stock===1?'1 disponibile':`${r.stock} disponibili`}</p>`:''}${r.description?`<details class="shop-description"><summary>Dettagli</summary><p>${esc(r.description)}</p></details>`:''}<div class="shop-item-action">${out?'<span>Non disponibile</span>':poor?`<span>Ti mancano ${tumazzi(r.cost-bal)}</span>`:btn('Riscatta','redeem',r.id,{extra:`aria-label="Riscatta ${esc(r.name)}"`})}</div></div></li>`;
+  }).join('')}</ul>`:card('<p>Non ci sono ancora premi in vetrina.</p>')}</section>
+  <details id="shop-redemptions" class="disclosure shop-extra" ${pending?'open':''}><summary id="shop-redemptions-summary">I miei riscatti${pending?` · ${pending} da ritirare`:''}</summary>${rd.redemptions.length?`<ul class="list">${rd.redemptions.map(x=>`<li><strong>${esc(x.rewardName)}</strong> · ${tumazzi(x.cost)} · ${dateShort(x.createdAt)} · ${badge(x.status==='pending'?'Da ritirare':x.status==='delivered'?'Consegnato':'Annullato')}${x.status==='pending'?` ${btn('Annulla','redeemCancel',x.id,{secondary:true})}`:''}</li>`).join('')}</ul>`:'<p>Non hai ancora riscattato nulla.</p>'}<p class="muted">Ritira i premi in sede. I riscatti sono salvati qui e nelle notifiche.</p><a href="#scopri">Consulta gli orari della sede →</a></details>
+  ${bundle?`<details class="disclosure shop-extra"><summary>Altro · Fagotto del Mercante</summary>${bundle}</details>`:''}
+ </div>`;
 }
 async function banca(){
  if(!S.me)return title('Banca del tempo','Un’ora del tuo tempo vale quanto un’ora di chiunque altro.')+

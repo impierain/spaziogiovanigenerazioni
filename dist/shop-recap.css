@@ -1,0 +1,72 @@
+/* Putìa e racconto settimanale: inventario RPG, controlli familiari. */
+body.cozy-theme:not(.tv) .shop-page{display:grid;gap:16px;max-width:var(--festival-column);margin-inline:auto}
+body.cozy-theme:not(.tv) main .shop-page > .page-title{margin:0}
+body.cozy-theme:not(.tv) main .shop-page > section{margin:0}
+.shop-wallet{background:#ffcf48;color:#191919;border:2px solid #191919;border-radius:20px;padding:16px;display:grid;gap:10px;box-shadow:0 4px 0 #191919}
+.shop-wallet-main{display:flex;align-items:center;gap:16px}
+.shop-wallet-main>.pixel-icon{height:64px;width:64px;flex:none}
+.shop-wallet-main span{display:block;font-weight:700}
+.shop-wallet-main strong{display:block;font:clamp(2.4rem,8vw,3.8rem)/1.1 var(--font-display)}
+.shop-wallet-main strong small{font-size:.52em}
+.shop-wallet-stats{display:flex;gap:12px;flex-wrap:wrap;border-top:1px solid #191919;padding-top:12px}
+.shop-wallet-stats span{font-size:1rem}
+.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;padding:0;margin:12px 0 0}
+.shop-item{overflow:hidden;min-width:0;display:flex;flex-direction:column;background:var(--ds-surface);border:1.5px solid var(--ds-border);border-radius:16px;color:var(--ds-text)}
+.shop-art{position:relative;display:grid;place-items:center;min-height:110px;padding:16px;background:#ffcf48;color:#191919;border-bottom:1px solid var(--ds-border)}
+body.cozy-theme .shop-art .sprite-box{margin:0;padding:0;width:76px;height:76px;background:none;border:0;box-shadow:none}
+body.cozy-theme .shop-art .pixel-icon{width:76px;height:76px;image-rendering:pixelated}
+.shop-item.is-locked .shop-art,.shop-item.is-soldout .shop-art{background:#f0eade}
+.shop-item.is-soldout .shop-art .pixel-icon{filter:grayscale(1)}
+.shop-tag{position:absolute;inset:6px 6px auto auto;font-size:.875rem;line-height:1.2;font-weight:700;padding:4px 7px;background:#191919;color:#fff;border-radius:6px}
+.shop-item-info{display:flex;flex-direction:column;align-items:flex-start;flex:1;gap:8px;padding:12px;overflow-wrap:anywhere}
+body.cozy-theme .shop-item-info h3{margin:0;font-size:1.1rem;line-height:1.25;color:var(--ds-text)}
+.shop-price{display:flex;align-items:center;gap:5px;font-weight:700;font-size:1rem}
+.shop-price .pixel-icon{width:24px;height:24px;flex:none}
+.shop-item-info p{margin:0}
+.shop-stock{font-size:1rem;color:var(--ds-muted)}
+.shop-description{width:100%;margin:0}
+.shop-description summary{min-height:44px;display:list-item;padding:10px 0;cursor:pointer;text-decoration:underline}
+.shop-description p{padding:0 0 8px}
+.shop-item-action{width:100%;margin-top:auto;padding-top:6px}
+.shop-item-action>button{width:100%;min-height:48px}
+.shop-item-action>span{display:block;border:1px solid var(--ds-border);border-radius:10px;padding:9px;font-size:1rem;color:var(--ds-muted)}
+body.cozy-theme .shop-extra{margin:0}
+.shop-extra .joy-bundle{margin:10px 0}
+@media(min-width:660px){.shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){.shop-grid{grid-template-columns:1fr}}
+/* Riepilogo: una storia alla volta, avanzamento controllato dalla persona. */
+body.cozy-theme:not(.tv) main button.recap-launch{display:grid;grid-template-columns:52px minmax(0,1fr) 24px;gap:12px;align-items:center;text-align:left;width:100%;padding:12px 14px;min-height:80px;border:1.5px solid var(--ds-border);border-radius:16px;background:var(--ds-surface);color:var(--ds-text);box-shadow:none}
+.recap-launch-art{display:grid;place-items:center;width:52px;height:52px;background:#ffcf48;border-radius:12px;color:#191919}
+.recap-launch-art .pixel-icon{width:34px;height:34px}
+.recap-launch strong,.recap-launch small{display:block;line-height:1.25}
+.recap-launch strong{font-size:1.1rem}
+.recap-launch small{font-size:1rem;font-weight:400;color:var(--ds-muted);margin-top:4px}
+body.cozy-theme:not(.tv) dialog.recap-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(100% - 24px,440px);max-width:100%;max-height:calc(100dvh - 24px);overflow:auto;padding:20px;display:none;border:2px solid #191919;border-radius:22px;background:#b6e66b;color:#191919;box-shadow:0 10px 0 #191919;text-align:center}
+body.cozy-theme:not(.tv) dialog.recap-dialog[open]{display:flex;flex-direction:column;gap:12px}
+body.cozy-theme:not(.tv) dialog.recap-dialog[data-color="blue"]{background:#7ac5ff}
+body.cozy-theme:not(.tv) dialog.recap-dialog[data-color="gold"]{background:#ffcf48}
+body.cozy-theme:not(.tv) dialog.recap-dialog[data-color="pink"]{background:#ff9fcc}
+.recap-dialog::backdrop{background:rgba(15,15,15,.8)}
+.recap-dialog p{margin:0;max-width:none;color:#191919}
+.recap-top{display:flex;gap:12px;align-items:center}
+.recap-track{display:flex;flex:1;gap:5px}
+.recap-track span{height:7px;flex:1;border:1px solid #191919;border-radius:4px}
+.recap-track .filled{background:#191919}
+body.cozy-theme dialog.recap-dialog .recap-close{width:44px;min-height:44px;padding:0;font-size:1.7rem;border:1.5px solid #191919;border-radius:12px;color:#191919;background:#fffdf8}
+.recap-period{font-size:1rem;font-weight:700}
+.recap-position{font-size:1rem}
+.recap-slide{display:grid;justify-items:center;align-content:center;gap:12px;padding:12px 0;min-height:270px}
+.recap-illustration{width:100px;height:100px;display:grid;place-items:center;background:#fffdf8;border:2px solid #191919;border-radius:24px;box-shadow:3px 4px 0 #191919}
+.recap-illustration .pixel-icon{height:72px;width:72px}
+body.cozy-theme .recap-dialog h2{color:#191919;font:clamp(1.7rem,6vw,2.4rem)/1.15 var(--font-display);margin:0}
+.recap-number{font:clamp(4rem,15vw,6rem)/1 var(--font-display)}
+.recap-slide p{max-width:32ch;font-size:1.06rem}
+.recap-controls{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:auto}
+body.cozy-theme dialog.recap-dialog .recap-controls button{min-height:48px;background:#191919;color:#fffdf8;border:2px solid #191919;border-radius:10px}
+body.cozy-theme dialog.recap-dialog .recap-controls button.secondary{background:#fffdf8;color:#191919}
+body.cozy-theme dialog.recap-dialog .recap-controls button:disabled{background:#e8e4da;color:#565656;border-color:#565656;opacity:1}
+body.cozy-theme dialog.recap-dialog button:focus-visible{outline:3px solid #191919;outline-offset:3px;box-shadow:0 0 0 2px #fff}
+@media(prefers-reduced-motion:no-preference){.recap-slide{animation:recap-in .22s ease-out}@keyframes recap-in{from{opacity:.6;transform:translateY(6px)}to{opacity:1;transform:none}}}
+@media(max-height:600px){.recap-slide{min-height:0;gap:8px}.recap-illustration{width:64px;height:64px}.recap-illustration .pixel-icon{width:48px;height:48px}.recap-number{font-size:3.4rem}}
+body.cozy-theme:not(.tv) .poster{background:#fffdf8;color:#191919;border:3px solid #191919;border-top:14px solid #ff876f;border-radius:16px;box-shadow:none}
+body.cozy-theme:not(.tv) .poster h1{font-family:Anton,'Arial Narrow',sans-serif;color:#191919;text-shadow:none}

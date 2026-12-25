@@ -197,6 +197,24 @@ export async function socio({db, member, params}) {
 }
 
 // Numeri pubblici del paese: nessun dato personale.
+// Il riepilogo racconta l'ultima settimana conclusa in ora di Roma.
+// Restituisce esclusivamente conteggi aggregati, senza informazioni dei soci.
+export async function weeklyRecap({db}) {
+ const now = Math.floor(Date.now() / 1000);
+ const end = romeWeekStart(now * 1000);
+ const start = romeWeekStart((end - 86400) * 1000);
+ const count = async sql => (await db.prepare(sql).bind(start, end).first())?.n ?? 0;
+ const [{results: rows}, activities, missions, trophies] = await Promise.all([
+  db.prepare('SELECT id, member_id, direction, at FROM accessi WHERE at >= ? AND at < ? AND at <= ? ORDER BY at, id').bind(start - STALE_SECONDS, end + STALE_SECONDS, now).all(),
+  count('SELECT COUNT(DISTINCT a.id) AS n FROM activities a JOIN attendance p ON p.activity_id = a.id WHERE a.starts_at >= ? AND a.starts_at < ?'),
+  count("SELECT COUNT(*) AS n FROM chore_logs WHERE status = 'verified' AND decided_at >= ? AND decided_at < ?"),
+  count('SELECT COUNT(*) AS n FROM trophies_awarded WHERE awarded_at >= ? AND awarded_at < ?')
+ ]);
+ const intervals = buildSessions(rows, now).sessions.map(s => ({start: Math.max(start,s.start), end: Math.min(end,s.end,s.start + STALE_SECONDS)})).filter(s => s.end > s.start);
+ const seconds = mergeIntervals(intervals).reduce((sum,[a,b]) => sum + b - a, 0);
+ return json({start, end, openingMinutes: Math.round(seconds / 60), activities, missions, trophies});
+}
+
 export async function community({db, env = {}}) {
  const now = Math.floor(Date.now() / 1000);
  const weekStart = romeWeekStart(now * 1000);

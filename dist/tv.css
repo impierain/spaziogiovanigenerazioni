@@ -68,3 +68,19 @@ body.cozy-theme.tv .tv-acts[data-count="2"] strong{font-size:calc(30px * var(--t
 body.cozy-theme.tv .tv-acts[data-count="2"] .tv-activity-description{font-size:calc(24px * var(--tvz));line-height:1.2}
 body.cozy-theme.tv .tv-acts[data-count="2"] .tv-activity-date{font-size:calc(23px * var(--tvz));line-height:1.15}
 body.cozy-theme.tv .tv-acts[data-count="2"] .tv-activity-access{font-size:calc(22px * var(--tvz));line-height:1.15}
+
+/* La bacheca condivide l'identità delle sezioni pubbliche. */
+:root:has(body.cozy-theme.tv){--font-display:Anton,'Arial Narrow',var(--font-body);--cozy-bg:#faf5ea;--cozy-surface:#fffdf8;--cozy-soft:#f0eade;--cozy-text:#191919;--cozy-muted:#565656;--cozy-border:#797167;--cozy-line:#797167;--cozy-shadow:transparent}
+:root[data-theme="night"]:has(body.cozy-theme.tv){--cozy-bg:#151515;--cozy-surface:#232323;--cozy-soft:#353535;--cozy-text:#fffdf8;--cozy-muted:#c9c9c9;--cozy-border:#858585;--cozy-line:#858585}
+body.cozy-theme.tv .tv-brand{font-size:62px}
+body.cozy-theme.tv .tv-brand>img{border-radius:16px}
+body.cozy-theme.tv :is(.tv-panel,.tv-tip,.tv-live,.tv-join){border-radius:20px;box-shadow:none}
+body.cozy-theme.tv .tv-panel{border-width:2px;border-top-width:10px}
+body.cozy-theme.tv .tv-left{border-top-color:#7ac5ff}
+body.cozy-theme.tv .tv-right{border-top-color:#b6e66b}
+body.cozy-theme.tv .tv-tip{border-left:10px solid #ff876f}
+body.cozy-theme.tv .tv-live.live-on{background:#b6e66b;color:#191919}
+body.cozy-theme.tv .tv-acts li{border-radius:12px;border-left-color:#7ac5ff}
+body.cozy-theme.tv .tv-activity-date :is(.tag,.pill,.badge){background:#7ac5ff;color:#191919;border-radius:6px}
+body.cozy-theme.tv .tv-join{background:#ffcf48;color:#191919;border-color:#191919}
+body.cozy-theme.tv .tv-join :is(p,span,strong){color:#191919}

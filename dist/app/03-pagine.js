@@ -143,7 +143,7 @@ async function home(){
    card('<h3>Partecipa</h3><p>Prenota le attività del calendario e dai una mano con le missioni: ogni impegno verificato vale XP e Tumazzi.</p>'),
    card('<h3>Cresci</h3><p>Sali di livello, guarda le tue presenze e contribuisci a far crescere lo spazio.</p>')
   ]));
- return `<div class="discover-page">${homeIntro()}${discoveryVenue(status,address,pres)}${discoveryFeed(acts?.activities,address)}
+ return `<div class="discover-page">${homeIntro()}${weeklyRecapCard()}${discoveryVenue(status,address,pres)}${discoveryFeed(acts?.activities,address)}
   <details class="disclosure discover-more"><summary>Altro su Cca Siemmu</summary>
    <p>Aula studio, laboratori tra pari e idee da portare in assemblea, per chi ha dai 14 ai 30 anni.</p>
    <p><a href="#spazio">Prima visita, accessibilità e contatti</a></p>
@@ -185,6 +185,7 @@ async function homeMember(){
  const notificationHelp=S.pushSilent?'<p>Le notifiche potrebbero essere silenziate. Puoi controllarle dalle impostazioni.</p>':'';
  return `<div class="member-page">${title('Area Soci','')}
   ${memberOpening(st,pres)}
+  ${weeklyRecapCard()}
   ${window.CCAJoy?.weeklyPanel()||''}
   <details class="member-more disclosure" id="member-more">
    <summary>Altro</summary>
